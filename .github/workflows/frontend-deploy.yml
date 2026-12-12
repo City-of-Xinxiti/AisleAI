@@ -1,0 +1,81 @@
+name: Deploy frontend
+
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Deployment environment
+        type: choice
+        options: [staging, production]
+        required: true
+      operation:
+        description: Deploy an image or restore the previous successful deployment
+        type: choice
+        options: [deploy, rollback]
+        required: true
+      digest:
+        description: 'Published digest (sha256:...), required for deploy; use the staging-tested digest for production'
+        type: string
+        required: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: frontend-deploy-${{ inputs.environment }}
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: ${{ inputs.environment }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Deploy over SSH
+        shell: bash
+        env:
+          TARGET: ${{ inputs.environment }}
+          OPERATION: ${{ inputs.operation }}
+          DIGEST: ${{ inputs.digest }}
+          REPOSITORY: ${{ github.repository }}
+          DEPLOY_HOST: ${{ vars.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ vars.DEPLOY_USER }}
+          DEPLOY_PORT: ${{ vars.DEPLOY_PORT || '22' }}
+          SSH_PRIVATE_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          SSH_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+          [[ "$TARGET" == staging || "$TARGET" == production ]]
+          [[ "$OPERATION" == deploy || "$OPERATION" == rollback ]]
+          [[ "$DEPLOY_HOST" =~ ^[a-zA-Z0-9][a-zA-Z0-9.-]*$ ]]
+          [[ "$DEPLOY_USER" =~ ^[a-z_][a-z0-9_-]*$ ]]
+          [[ "$DEPLOY_PORT" =~ ^[0-9]{1,5}$ ]]
+          [[ -n "$SSH_PRIVATE_KEY" && -n "$SSH_KNOWN_HOSTS" ]]
+          image=''
+          if [[ "$OPERATION" == deploy ]]; then
+            [[ "$DIGEST" =~ ^sha256:[a-f0-9]{64}$ ]]
+            image="ghcr.io/${REPOSITORY,,}/frontend@$DIGEST"
+          fi
+          ssh_dir=$(mktemp -d)
+          trap 'rm -rf -- "$ssh_dir"' EXIT
+          printf '%s\n' "$SSH_PRIVATE_KEY" > "$ssh_dir/key"
+          printf '%s\n' "$SSH_KNOWN_HOSTS" > "$ssh_dir/known_hosts"
+          chmod 600 "$ssh_dir/key" "$ssh_dir/known_hosts"
+          options=(-i "$ssh_dir/key" -o IdentitiesOnly=yes -o BatchMode=yes
+            -o StrictHostKeyChecking=yes -o "UserKnownHostsFile=$ssh_dir/known_hosts"
+            -o ConnectTimeout=15 -o ServerAliveInterval=15 -o ServerAliveCountMax=3)
+          remote="$DEPLOY_USER@$DEPLOY_HOST"
+          bundle="/opt/aisleai/$TARGET/incoming/$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          ssh "${options[@]}" -p "$DEPLOY_PORT" "$remote" "mkdir -p '$bundle'"
+          scp "${options[@]}" -P "$DEPLOY_PORT" deploy/frontend/compose.yaml deploy/frontend/deploy.sh "$remote:$bundle/"
+          ssh "${options[@]}" -p "$DEPLOY_PORT" "$remote" "bash '$bundle/deploy.sh' '$TARGET' '$OPERATION' '$image'"
+          {
+            echo "### $TARGET: $OPERATION succeeded"
+            echo "Image requested: ${image:-previous successful deployment}"
+            echo "Deployment configuration commit: $GITHUB_SHA"
+          } >> "$GITHUB_STEP_SUMMARY"

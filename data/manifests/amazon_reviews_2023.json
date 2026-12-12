@@ -1,0 +1,61 @@
+﻿{
+    "dataset":  "McAuley-Lab/Amazon-Reviews-2023",
+    "revision":  "2b6d039ed471f2ba5fd2acb718bf33b0a7e5598e",
+    "verified_at_utc":  "2026-12-12T12:07:01.4234438Z",
+    "categories":  [
+                       "All_Beauty",
+                       "Appliances",
+                       "Musical_Instruments"
+                   ],
+    "total_size_bytes":  3944074612,
+    "files":  [
+                  {
+                      "path":  "data/raw/amazon_reviews_2023/metadata/meta_All_Beauty.jsonl",
+                      "source_url":  "https://huggingface.co/datasets/McAuley-Lab/Amazon-Reviews-2023/resolve/2b6d039ed471f2ba5fd2acb718bf33b0a7e5598e/raw/meta_categories/meta_All_Beauty.jsonl",
+                      "compressed_source_url":  "https://mcauleylab.ucsd.edu/public_datasets/data/amazon_2023/raw/meta_categories/meta_All_Beauty.jsonl.gz",
+                      "size_bytes":  212990142,
+                      "sha256":  "1cfbdf6d2ccf9c3ac52a4508b15f31f8f340508a245b65c3e3b5f461e06e97ef",
+                      "verification":  "size + SHA256 + first-record JSON/schema sample"
+                  },
+                  {
+                      "path":  "data/raw/amazon_reviews_2023/metadata/meta_Appliances.jsonl",
+                      "source_url":  "https://huggingface.co/datasets/McAuley-Lab/Amazon-Reviews-2023/resolve/2b6d039ed471f2ba5fd2acb718bf33b0a7e5598e/raw/meta_categories/meta_Appliances.jsonl",
+                      "compressed_source_url":  "https://mcauleylab.ucsd.edu/public_datasets/data/amazon_2023/raw/meta_categories/meta_Appliances.jsonl.gz",
+                      "size_bytes":  285298475,
+                      "sha256":  "b25ae892af7bc452c4a54b7e4fee52f4c3e9adf058768ca3cb07ecb8d328b41e",
+                      "verification":  "size + SHA256 + first-record JSON/schema sample"
+                  },
+                  {
+                      "path":  "data/raw/amazon_reviews_2023/metadata/meta_Musical_Instruments.jsonl",
+                      "source_url":  "https://huggingface.co/datasets/McAuley-Lab/Amazon-Reviews-2023/resolve/2b6d039ed471f2ba5fd2acb718bf33b0a7e5598e/raw/meta_categories/meta_Musical_Instruments.jsonl",
+                      "compressed_source_url":  "https://mcauleylab.ucsd.edu/public_datasets/data/amazon_2023/raw/meta_categories/meta_Musical_Instruments.jsonl.gz",
+                      "size_bytes":  631877970,
+                      "sha256":  "96f40b5440918f07e3e08e84b7a6874a06a5e32a9988998ca9520cfd1b51a12c",
+                      "verification":  "size + SHA256 + first-record JSON/schema sample"
+                  },
+                  {
+                      "path":  "data/raw/amazon_reviews_2023/reviews/All_Beauty.jsonl",
+                      "source_url":  "https://huggingface.co/datasets/McAuley-Lab/Amazon-Reviews-2023/resolve/2b6d039ed471f2ba5fd2acb718bf33b0a7e5598e/raw/review_categories/All_Beauty.jsonl",
+                      "compressed_source_url":  "https://mcauleylab.ucsd.edu/public_datasets/data/amazon_2023/raw/review_categories/All_Beauty.jsonl.gz",
+                      "size_bytes":  326611506,
+                      "sha256":  "36ca7c48440a8247b2dca0174d095238422b506a8a80c114dca722b7715f1c94",
+                      "verification":  "size + SHA256 + first-record JSON/schema sample"
+                  },
+                  {
+                      "path":  "data/raw/amazon_reviews_2023/reviews/Appliances.jsonl",
+                      "source_url":  "https://huggingface.co/datasets/McAuley-Lab/Amazon-Reviews-2023/resolve/2b6d039ed471f2ba5fd2acb718bf33b0a7e5598e/raw/review_categories/Appliances.jsonl",
+                      "compressed_source_url":  "https://mcauleylab.ucsd.edu/public_datasets/data/amazon_2023/raw/review_categories/Appliances.jsonl.gz",
+                      "size_bytes":  929451412,
+                      "sha256":  "d9dd03aa9be0c8e6fea66d8ce99a7e5b359e272d6323186c1aa80f6d36af1dab",
+                      "verification":  "size + SHA256 + first-record JSON/schema sample"
+                  },
+                  {
+                      "path":  "data/raw/amazon_reviews_2023/reviews/Musical_Instruments.jsonl",
+                      "source_url":  "https://huggingface.co/datasets/McAuley-Lab/Amazon-Reviews-2023/resolve/2b6d039ed471f2ba5fd2acb718bf33b0a7e5598e/raw/review_categories/Musical_Instruments.jsonl",
+                      "compressed_source_url":  "https://mcauleylab.ucsd.edu/public_datasets/data/amazon_2023/raw/review_categories/Musical_Instruments.jsonl.gz",
+                      "size_bytes":  1557845107,
+                      "sha256":  "63aee24d5b9eaf0069cf638703e2d62eb80fde5d2c00ca3d29881d645f6214b3",
+                      "verification":  "size + SHA256 + first-record JSON/schema sample"
+                  }
+              ]
+}

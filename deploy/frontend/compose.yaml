@@ -1,0 +1,17 @@
+services:
+  frontend:
+    image: ${FRONTEND_IMAGE:?Set an immutable image reference}
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${FRONTEND_PORT:?Set the local listening port}:8080"
+    read_only: true
+    tmpfs:
+      - /tmp:size=32m,mode=1777
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: '3'

@@ -1,0 +1,12 @@
+# Shared development environment; runtime dependencies are declared per service.
+fastapi
+uvicorn
+httpx
+pydantic
+pydantic-settings
+numpy
+pandas
+pyarrow
+scikit-learn
+pytest
+ruff
