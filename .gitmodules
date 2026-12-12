@@ -1,0 +1,6 @@
+[submodule "AisleRank"]
+	path = AisleRank
+	url = https://github.com/City-of-Xinxiti/AisleRank.git
+[submodule "AislePilot"]
+	path = AislePilot
+	url = https://github.com/City-of-Xinxiti/AislePilot.git
