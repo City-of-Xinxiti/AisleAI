@@ -1,0 +1,110 @@
+export type ApiProductImage = {
+  variant: string | null;
+  thumb: string | null;
+  large: string | null;
+  hi_res: string | null;
+};
+
+export type ApiProduct = {
+  product_id: string;
+  title: string;
+  description: string[];
+  features: string[];
+  average_rating: number | null;
+  rating_number: number | null;
+  price: number | null;
+  currency: string | null;
+  images: ApiProductImage[];
+  score: number | null;
+  source: { dataset: string; record_id: string; url: string | null };
+};
+
+export function selectProductImage(
+  images: ApiProductImage[],
+  preferredSize: "thumb" | "large" | "hi_res",
+): string | null {
+  const sizes = [
+    preferredSize,
+    ...(["large", "hi_res", "thumb"] as const).filter(
+      (size) => size !== preferredSize,
+    ),
+  ];
+  const orderedImages = [
+    ...images.filter((image) => image.variant === "MAIN"),
+    ...images.filter((image) => image.variant !== "MAIN"),
+  ];
+  for (const image of orderedImages) {
+    for (const size of sizes) {
+      if (image[size]) return image[size];
+    }
+  }
+  return null;
+}
+
+export type CatalogResult = {
+  catalog_id: string;
+  items: ApiProduct[];
+  warnings: string[];
+  groups?: { product_id: string; total_matches: number }[];
+  total_matches?: number;
+  total_groups?: number;
+  visible_total?: number;
+  page?: number;
+  has_more?: boolean;
+};
+
+const bases = {
+  rank: (import.meta.env.VITE_RANK_API_BASE ?? "/api/rank").replace(/\/$/, ""),
+  pilot: (import.meta.env.VITE_PILOT_API_BASE ?? "/api/pilot").replace(
+    /\/$/,
+    "",
+  ),
+};
+
+export async function api<T>(
+  service: keyof typeof bases,
+  path: string,
+  options: RequestInit = {},
+): Promise<T> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 30000);
+  const abort = () => controller.abort();
+  options.signal?.addEventListener("abort", abort);
+  if (options.signal?.aborted) controller.abort();
+  try {
+    const response = await fetch(`${bases[service]}${path}`, {
+      ...options,
+      signal: controller.signal,
+    });
+    const body = await response.json().catch(() => null);
+    if (!response.ok) {
+      const messages: Record<number, string> = {
+        501: "该功能准备中。",
+        422: "请检查输入后重试。",
+        404: "没有找到这件商品。",
+        502: "暂时无法加载，请稍后重试。",
+        504: "请求超时，请重试。",
+        503: "暂时无法加载，请稍后重试。",
+      };
+      throw new Error(
+        response.status === 422 && body?.error?.code === "http_error"
+          ? body.error.message
+          : (messages[response.status] ?? "暂时无法加载，请稍后重试。"),
+      );
+    }
+    if (body === null) throw new Error("加载失败，请重试。");
+    return body as T;
+  } catch (error) {
+    if (error instanceof TypeError) throw new Error("连接中断，请重试。");
+    if (error instanceof DOMException && error.name === "AbortError")
+      throw new Error("请求超时，请重试。");
+    throw error;
+  } finally {
+    clearTimeout(timer);
+    options.signal?.removeEventListener("abort", abort);
+  }
+}
+
+export function errorMessage(error: unknown) {
+  return error instanceof Error ? error.message : "请求失败，请重试。";
+}

@@ -1,10 +1,9 @@
 import { useEffect, useRef, useState } from "react";
-import { ArrowUp, Check, RotateCcw, Sparkles } from "lucide-react";
+import { ArrowUp, RotateCcw, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import { Badge } from "@/components/ui/badge";
 import { ProductArt } from "@/components/product-art";
-import { demoReply, priceLabel, products, type Product } from "@/data/catalog";
+import { demoReply, priceLabel, type Product } from "@/data/catalog";
 
 type Message = {
   role: "user" | "assistant";
@@ -56,11 +55,6 @@ export function AssistantView({
           <RotateCcw />
           新对话
         </Button>
-      </div>
-      <div className="mt-4 flex items-center gap-2 rounded-lg border border-amber-200/70 bg-amber-50/60 px-3 py-2.5 text-[11px] leading-5 text-amber-900">
-        <Sparkles className="size-3.5 shrink-0" />
-        本地规则演示 · 查询 Amazon
-        历史商品样本；价格或币种缺失时无法确认预算匹配。尚未连接大模型，不保留跨轮条件。
       </div>
       <div className="flex-1 py-7" aria-live="polite" aria-label="聊天记录">
         {!messages.length && (
@@ -114,12 +108,7 @@ export function AssistantView({
                 }
               >
                 {message.role === "assistant" && (
-                  <p className="mb-1 text-xs font-semibold">
-                    AislePilot{" "}
-                    <span className="ml-1 font-normal text-muted-foreground">
-                      演示助手
-                    </span>
-                  </p>
+                  <p className="mb-1 text-xs font-semibold">AislePilot </p>
                 )}
                 <p
                   className={
@@ -132,10 +121,6 @@ export function AssistantView({
                 </p>
                 {Boolean(message.items?.length) && (
                   <>
-                    <div className="mt-3 flex items-center gap-1.5 text-[10px] text-emerald-800">
-                      <Check className="size-3" />
-                      已查询商品样本 · 来源 Amazon Reviews 2023
-                    </div>
                     <div className="mt-3 grid gap-3 sm:grid-cols-3">
                       {message.items!.map((product) => (
                         <button
@@ -189,9 +174,6 @@ export function AssistantView({
             className="min-h-16 resize-none border-0 p-1 shadow-none focus-visible:ring-0"
           />
           <div className="mt-2 flex items-center justify-between">
-            <Badge variant="outline" className="text-[10px] font-normal">
-              历史样本 · {products.length} 件商品
-            </Badge>
             <Button
               type="submit"
               size="icon"
@@ -204,7 +186,7 @@ export function AssistantView({
           </div>
         </div>
         <p className="mt-2 text-center text-[10px] leading-5 text-muted-foreground">
-          历史数据不代表当前在售 · Enter 发送，Shift + Enter 换行
+          Enter 发送，Shift + Enter 换行
         </p>
       </form>
     </div>

@@ -2,11 +2,9 @@ import { useEffect, useState } from "react";
 import {
   ArrowLeftRight,
   ArrowRight,
-  BarChart3,
   Check,
   ChevronRight,
   Compass,
-  Database,
   Heart,
   Info,
   Menu,
@@ -17,7 +15,6 @@ import {
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
 import {
   Dialog,
   DialogContent,
@@ -29,15 +26,15 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Separator } from "@/components/ui/separator";
 import { CatalogView } from "@/components/catalog-view";
 import { AssistantView } from "@/components/assistant-view";
+import { ServiceWorkspace } from "@/components/service-workspace";
 import { ProductArt } from "@/components/product-art";
 import { priceLabel, products, type Product } from "@/data/catalog";
 
-type View = "discover" | "assistant" | "saved" | "evaluations";
+type View = "discover" | "assistant" | "saved";
 const navigation = [
   { id: "discover", label: "商品发现", icon: Compass },
   { id: "assistant", label: "购物助手", icon: MessageSquare },
   { id: "saved", label: "我的收藏", icon: Heart },
-  { id: "evaluations", label: "实验结果", icon: BarChart3 },
 ] as const;
 
 function readFavorites(): string[] {
@@ -56,6 +53,9 @@ function readFavorites(): string[] {
 }
 
 function App() {
+  const demoMode =
+    import.meta.env.DEV &&
+    new URLSearchParams(window.location.search).get("catalog") === "sample";
   const [view, setView] = useState<View>("discover");
   const [mobileNav, setMobileNav] = useState(false);
   const [favorites, setFavorites] = useState(readFavorites);
@@ -169,22 +169,17 @@ function App() {
                   {favorites.length}
                 </span>
               )}
-              {id === "assistant" && (
-                <span className="ml-auto rounded border border-stone-200 px-1 text-[9px] leading-4">
-                  DEMO
-                </span>
-              )}
             </button>
           ))}
         </nav>
         <div className="mt-auto space-y-5 pt-8">
           <div className="rounded-xl border bg-[#fafbf9] p-3.5">
             <Sparkles className="mb-3 size-4 text-primary" />
-            <p className="text-xs font-semibold">每一份推荐，都有依据</p>
+            <p className="text-xs font-semibold">好物，慢慢挑</p>
             <p className="mt-2 text-[11px] leading-5 text-muted-foreground">
-              看清商品来源，了解选择理由，
+              从一个关键词开始，
               <br />
-              再做自己的决定。
+              找到心仪的商品。
             </p>
             <button
               className="mt-3 flex items-center gap-1 text-[11px] font-medium text-primary hover:underline"
@@ -200,9 +195,9 @@ function App() {
               A
             </span>
             <div>
-              <p className="text-xs font-medium">我的工作空间</p>
+              <p className="text-xs font-medium">我的购物空间</p>
               <p className="mt-0.5 text-[10px] text-muted-foreground">
-                本地演示 · v0.1
+                收藏喜欢的，发现适合的
               </p>
             </div>
           </div>
@@ -222,7 +217,7 @@ function App() {
               <Menu />
             </Button>
             <span className="hidden text-xs text-muted-foreground sm:inline">
-              工作空间
+              购物空间
             </span>
             <ChevronRight className="hidden size-3 text-stone-300 sm:block" />
             <span className="text-xs font-medium">
@@ -230,10 +225,6 @@ function App() {
             </span>
           </div>
           <div className="flex items-center gap-3">
-            <span className="flex items-center gap-1.5 rounded-full border bg-stone-50 px-2.5 py-1 text-[10px] text-stone-500">
-              <span className="size-1.5 rounded-full bg-amber-500" />
-              演示模式
-            </span>
             <span className="hidden text-[11px] text-muted-foreground sm:inline">
               找到好物，也找到更好的日常
             </span>
@@ -243,7 +234,16 @@ function App() {
           id="main"
           className={`mx-auto max-w-[1320px] px-5 py-7 sm:px-8 lg:px-10 ${selected.length && (view === "discover" || view === "saved") ? "pb-32" : "pb-10"}`}
         >
-          {(view === "discover" || view === "saved") && (
+          {!demoMode && (
+            <div>
+              <ServiceWorkspace
+                view={view}
+                draft={prompt}
+                setDraft={setPrompt}
+              />
+            </div>
+          )}
+          {demoMode && (view === "discover" || view === "saved") && (
             <CatalogView
               key={view}
               savedOnly={view === "saved"}
@@ -251,86 +251,13 @@ function App() {
               {...actions}
             />
           )}
-          <div hidden={view !== "assistant"}>
-            <AssistantView
-              draft={prompt}
-              setDraft={setPrompt}
-              onDetails={setDetails}
-            />
-          </div>
-          {view === "evaluations" && (
-            <div className="animate-page-in space-y-7">
-              <div>
-                <div className="eyebrow">MEASURE WHAT MATTERS</div>
-                <h1 className="page-heading">用结果，验证每一次改进。</h1>
-                <p className="mt-2 text-sm leading-7 text-muted-foreground">
-                  从检索质量到任务成功率，记录真正发生的变化。
-                </p>
-              </div>
-              <div className="grid gap-4 sm:grid-cols-3">
-                {[
-                  {
-                    label: "当前演示目录",
-                    value: String(products.length),
-                    note: "件历史商品样本",
-                    icon: Database,
-                  },
-                  {
-                    label: "真实评估报告",
-                    value: "—",
-                    note: "尚未接入评估服务",
-                    icon: BarChart3,
-                  },
-                  {
-                    label: "Agent 运行轨迹",
-                    value: "—",
-                    note: "尚未接入 Agent 服务",
-                    icon: MessageSquare,
-                  },
-                ].map(({ label, value, note, icon: Icon }) => (
-                  <Card key={label} className="shadow-none">
-                    <CardContent className="pt-1">
-                      <div className="flex items-center justify-between text-xs text-muted-foreground">
-                        {label}
-                        <Icon className="size-4" />
-                      </div>
-                      <p className="mt-5 text-3xl font-semibold">{value}</p>
-                      <p className="mt-2 text-[11px] text-muted-foreground">
-                        {note}
-                      </p>
-                    </CardContent>
-                  </Card>
-                ))}
-              </div>
-              <Card className="shadow-none">
-                <CardContent className="py-8">
-                  <div className="mx-auto flex max-w-md flex-col items-center text-center">
-                    <span className="mb-5 rounded-2xl bg-stone-100 p-4">
-                      <BarChart3 className="size-7 text-stone-500" />
-                    </span>
-                    <h2 className="text-lg font-semibold">
-                      等待第一份真实评估
-                    </h2>
-                    <p className="mt-3 text-sm leading-7 text-muted-foreground">
-                      接入服务后，这里将展示
-                      Recall、NDCG、任务成功率与延迟。当前没有实验数据，因此不展示模拟成绩。
-                    </p>
-                    <Button
-                      className="mt-6"
-                      variant="outline"
-                      onClick={() => navigate("discover")}
-                    >
-                      先体验商品发现
-                      <ArrowRight />
-                    </Button>
-                  </div>
-                </CardContent>
-              </Card>
-              <p className="flex items-start gap-2 text-xs leading-6 text-muted-foreground">
-                <Info className="mt-1 size-3.5 shrink-0" />
-                界面演示和模型能力评估分开记录，商品筛选演示不代表检索模型或
-                Agent 的实际效果。
-              </p>
+          {demoMode && (
+            <div hidden={view !== "assistant"}>
+              <AssistantView
+                draft={prompt}
+                setDraft={setPrompt}
+                onDetails={setDetails}
+              />
             </div>
           )}
         </main>
@@ -348,39 +275,41 @@ function App() {
           </button>
         </div>
       )}
-      {selected.length > 0 && (view === "discover" || view === "saved") && (
-        <div
-          className="fixed right-4 bottom-5 left-4 z-20 mx-auto flex max-w-4xl flex-wrap items-center justify-between gap-3 rounded-xl border bg-white/95 p-3 shadow-xl backdrop-blur md:left-60"
-          aria-label="商品对比栏"
-        >
-          <div className="flex items-center gap-3">
-            <span className="grid size-9 place-items-center rounded-lg bg-emerald-50 text-primary">
-              <ArrowLeftRight className="size-4" />
-            </span>
-            <div>
-              <p className="text-xs font-semibold">
-                已选 {selected.length} / 3 件商品
-              </p>
-              <p className="mt-1 hidden max-w-xs truncate text-[10px] text-muted-foreground sm:block">
-                {selected.map((product) => product.name).join(" · ")}
-              </p>
+      {demoMode &&
+        selected.length > 0 &&
+        (view === "discover" || view === "saved") && (
+          <div
+            className="fixed right-4 bottom-5 left-4 z-20 mx-auto flex max-w-4xl flex-wrap items-center justify-between gap-3 rounded-xl border bg-white/95 p-3 shadow-xl backdrop-blur md:left-60"
+            aria-label="商品对比栏"
+          >
+            <div className="flex items-center gap-3">
+              <span className="grid size-9 place-items-center rounded-lg bg-emerald-50 text-primary">
+                <ArrowLeftRight className="size-4" />
+              </span>
+              <div>
+                <p className="text-xs font-semibold">
+                  已选 {selected.length} / 3 件商品
+                </p>
+                <p className="mt-1 hidden max-w-xs truncate text-[10px] text-muted-foreground sm:block">
+                  {selected.map((product) => product.name).join(" · ")}
+                </p>
+              </div>
+            </div>
+            <div className="flex gap-2">
+              <Button variant="ghost" size="sm" onClick={() => setCompared([])}>
+                清空
+              </Button>
+              <Button
+                size="sm"
+                disabled={selected.length < 2}
+                onClick={() => setCompareOpen(true)}
+              >
+                开始对比
+                <ArrowRight />
+              </Button>
             </div>
           </div>
-          <div className="flex gap-2">
-            <Button variant="ghost" size="sm" onClick={() => setCompared([])}>
-              清空
-            </Button>
-            <Button
-              size="sm"
-              disabled={selected.length < 2}
-              onClick={() => setCompareOpen(true)}
-            >
-              开始对比
-              <ArrowRight />
-            </Button>
-          </div>
-        </div>
-      )}
+        )}
 
       <Dialog
         open={Boolean(details)}
@@ -391,9 +320,7 @@ function App() {
         <DialogContent className="max-h-[90svh] overflow-y-auto sm:max-w-xl">
           <DialogHeader>
             <DialogTitle>{details?.name ?? "商品详情"}</DialogTitle>
-            <DialogDescription>
-              Amazon Reviews 2023 历史商品记录 · 不代表当前在售
-            </DialogDescription>
+            <DialogDescription>查看商品介绍、参数与来源。</DialogDescription>
           </DialogHeader>
           {details && (
             <>
@@ -404,9 +331,7 @@ function App() {
                     {priceLabel(details.price, details.currency)}
                   </p>
                   <p className="mt-1 text-[10px] text-muted-foreground">
-                    {details.price === null
-                      ? "原始记录未提供价格"
-                      : "原始历史价格 · 非实时售价"}
+                    {details.price === null ? "" : "历史价格"}
                   </p>
                 </div>
                 <Badge variant="secondary">{details.category}</Badge>
@@ -414,7 +339,7 @@ function App() {
               <Tabs defaultValue="description">
                 <TabsList>
                   <TabsTrigger value="description">商品信息</TabsTrigger>
-                  <TabsTrigger value="source">数据来源</TabsTrigger>
+                  <TabsTrigger value="source">来源信息</TabsTrigger>
                 </TabsList>
                 <TabsContent value="description" className="mt-3">
                   <p className="whitespace-pre-line text-xs leading-7 text-muted-foreground">
@@ -438,27 +363,17 @@ function App() {
                   value="source"
                   className="mt-3 break-words rounded-lg bg-muted p-4 text-xs leading-7"
                 >
-                  <p>数据集：{details.source.dataset}</p>
-                  <p>商品 ID：{details.id}</p>
-                  <p>源文件分类：{details.source.category}</p>
-                  <p>原始主分类：{details.source.mainCategory ?? "未知"}</p>
-                  <p>数据版本：{details.source.revision}</p>
-                  <p>
-                    记录位置：{details.source.metadataFile} · 第{" "}
-                    {details.source.metadataLine} 行
-                  </p>
+                  <p>来源：{details.source.dataset}</p>
+                  <p>商品编号：{details.id}</p>
+                  <p>品类：{details.category}</p>
                   <a
                     href={details.source.imageUrl}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="text-primary underline"
                   >
-                    查看原始图片
+                    查看图片
                   </a>
-                  <p>
-                    图片、名称和参数按同一商品 ID
-                    对齐；当前售价、库存和未列出的参数：未知。
-                  </p>
                 </TabsContent>
               </Tabs>
               <div className="mt-2 flex flex-wrap gap-2">
@@ -495,13 +410,11 @@ function App() {
         <DialogContent className="max-h-[90svh] overflow-y-auto sm:max-w-3xl">
           <DialogHeader>
             <DialogTitle>比较商品，找到适合你的选择</DialogTitle>
-            <DialogDescription>
-              以下来自历史商品样本，仅比较已知字段，不推断缺失属性。
-            </DialogDescription>
+            <DialogDescription>对比价格、品类与商品特点。</DialogDescription>
           </DialogHeader>
           <div className="overflow-x-auto">
             <table className="w-full min-w-[480px] text-left text-xs">
-              <caption className="sr-only">演示商品属性对比</caption>
+              <caption className="sr-only">商品属性对比</caption>
               <thead>
                 <tr>
                   <th className="w-20 py-3 font-medium text-muted-foreground">
@@ -535,7 +448,6 @@ function App() {
                     "数据来源",
                     ...selected.map((product) => product.source.dataset),
                   ],
-                  ["真实库存", ...selected.map(() => "未知")],
                 ].map(([label, ...values]) => (
                   <tr key={label} className="border-t">
                     <th className="py-4 font-normal text-muted-foreground">

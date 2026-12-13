@@ -114,9 +114,7 @@ def main() -> None:
                 "image": entry["image_url"],
                 "tags": [str(store), str(leaf_category)],
                 "keywords": f"{ALIASES.get(asin, '')} {features} {record.get('main_category', '')}",
-                "description": description
-                or features
-                or "原始记录未提供商品描述，可查看已知参数及数据来源。",
+                "description": description or features or "暂无商品介绍。",
                 "specs": specs,
                 "source": {
                     "dataset": "Amazon Reviews 2023",

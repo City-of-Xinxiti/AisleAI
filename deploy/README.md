@@ -57,6 +57,8 @@ GitHub Actions 的 SSH 连接启用严格主机公钥校验，不会自动信任
 | staging | `aisleai-staging` | `/opt/aisleai/staging` | `127.0.0.1:8081` |
 | production | `aisleai-production` | `/opt/aisleai/production` | `127.0.0.1:8080` |
 
+前端的 `/api/` 由 Nginx 转发至宿主机 `8090` 的 Go 网关，再由 Go 调用 Rank/Pilot。网关与 Python 服务需要独立部署；当前工作流仍只发布前端。宿主机运行网关时，应将 `GATEWAY_ADDR` 设置为容器可访问的监听地址，并限制部署网络中的访问。详见 [Go 网关说明](../gateway/README.md)。
+
 前端以后通过同源 `/api/` 访问后端，在入口代理层做转发；目前该路径明确返回 503。不要把 LLM 密钥放进 `VITE_*`，这些值会进入浏览器。当前没有环境专属构建参数，测试和正式环境可使用完全相同的镜像。
 
 ## 发一个版本
@@ -99,7 +101,7 @@ cat history.log
 bash -n deploy/frontend/deploy.sh
 bash deploy/frontend/test-deploy.sh
 docker build -t aisleai-frontend:local frontend
-docker run --rm -p 127.0.0.1:8080:8080 aisleai-frontend:local
+docker run --rm --add-host host.docker.internal:host-gateway -p 127.0.0.1:8080:8080 aisleai-frontend:local
 ```
 
 脚本测试使用 Docker 替身，覆盖无历史版本、非法镜像、拉取失败、健康失败恢复、成功发版、手动回滚及 Linux 文件锁；不替代真实容器或服务器验收。CI 会额外构建并启动真实容器。

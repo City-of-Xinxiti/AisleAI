@@ -81,7 +81,7 @@ export function CatalogView({ savedOnly, onAssistant, ...actions }: Props) {
           className="gap-1.5 border-emerald-200 bg-emerald-50 px-2.5 py-1 text-emerald-800"
         >
           <span className="size-1.5 rounded-full bg-emerald-600" />
-          Amazon 历史商品样本
+          商品精选
         </Badge>
       </div>
 
@@ -207,9 +207,6 @@ export function CatalogView({ savedOnly, onAssistant, ...actions }: Props) {
                 {budgetError}
               </span>
             )}
-            <span className="text-xs text-muted-foreground">
-              样本未提供明确币种，无法确认 USD 预算匹配；未知价格不会通过筛选。
-            </span>
           </div>
         )}
         <div className="flex flex-wrap items-center justify-between gap-3 border-b pb-4">
@@ -237,10 +234,10 @@ export function CatalogView({ savedOnly, onAssistant, ...actions }: Props) {
             >
               <option value="default">默认顺序</option>
               <option value="low" disabled={!canSortPrice}>
-                价格从低到高{!canSortPrice && "（缺少币种）"}
+                价格从低到高{!canSortPrice && "（暂无可用价格）"}
               </option>
               <option value="high" disabled={!canSortPrice}>
-                价格从高到低{!canSortPrice && "（缺少币种）"}
+                价格从高到低{!canSortPrice && "（暂无可用价格）"}
               </option>
             </select>
           </label>
@@ -248,7 +245,7 @@ export function CatalogView({ savedOnly, onAssistant, ...actions }: Props) {
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="text-xs text-muted-foreground" role="status">
             {query ? `“${query}” · ` : ""}共 {results.length} 件
-            {savedOnly ? "已收藏的" : "历史样本"}商品
+            {savedOnly ? "已收藏的" : ""}商品
           </p>
           {filtered && (
             <Button variant="ghost" size="xs" onClick={reset}>
@@ -280,7 +277,7 @@ export function CatalogView({ savedOnly, onAssistant, ...actions }: Props) {
             <p className="mt-2 max-w-sm text-xs leading-6 text-muted-foreground">
               {savedOnly && !actions.favorites.length
                 ? "在商品卡片上点一下爱心，喜欢的商品就会出现在这里。"
-                : "试试更短的关键词，或调整品类和预算。我们不会自动放宽你的筛选条件。"}
+                : "试试其他关键词，或调整品类和预算。"}
             </p>
             {filtered && (
               <Button variant="outline" className="mt-4" onClick={reset}>
@@ -290,10 +287,6 @@ export function CatalogView({ savedOnly, onAssistant, ...actions }: Props) {
           </div>
         )}
       </section>
-      <p className="border-t pt-4 text-[11px] leading-6 text-muted-foreground">
-        商品图片、名称与属性来自 Amazon Reviews 2023
-        历史数据集；原始分类可能存在噪声，历史价格不代表当前售价，库存未知。
-      </p>
     </div>
   );
 }

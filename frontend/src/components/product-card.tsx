@@ -79,9 +79,7 @@ export function ProductCard({
               {priceLabel(product.price, product.currency)}
             </p>
             <p className="mt-1 text-[10px] text-muted-foreground">
-              {product.price === null
-                ? "原始记录未提供"
-                : "历史记录 · 非实时价格"}
+              {product.price === null ? "" : "历史价格"}
             </p>
           </div>
           <Button

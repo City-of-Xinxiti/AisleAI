@@ -34,9 +34,9 @@ jobs:
           python -m pip install --no-deps -e ./AisleRank -e ./AislePilot
       - name: Check service code
         run: |
-          ruff check AisleRank/src AisleRank/tests AislePilot/src AislePilot/tests scripts/check-service-contracts.py
-          ruff format --check AisleRank/src AisleRank/tests AislePilot/src AislePilot/tests scripts/check-service-contracts.py
+          ruff check AisleRank/src AisleRank/tests AislePilot/src AislePilot/tests scripts/check-service-contracts.py scripts/build-search-sample.py
+          ruff format --check AisleRank/src AisleRank/tests AislePilot/src AislePilot/tests scripts/check-service-contracts.py scripts/build-search-sample.py
       - name: Verify shared catalog contract
         run: python scripts/check-service-contracts.py
-      - name: Test service infrastructure
+      - name: Test service infrastructure and search baseline
         run: python -m pytest -q AisleRank/tests AislePilot/tests

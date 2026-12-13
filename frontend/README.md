@@ -1,4 +1,4 @@
-﻿# AisleAI 前端
+# AisleAI 前端
 
 AisleRank 和 AislePilot 共用的展示入口。使用 React、TypeScript、Vite、Tailwind CSS 和 shadcn/ui。
 
@@ -14,6 +14,48 @@ npm.cmd run dev
 ```
 
 打开终端显示的本地地址。开发服务器默认仅监听本机。
+
+## 后端联通
+
+页面默认通过 Go 网关查询商品。开发服务器可使用 `/?catalog=sample` 打开本地样本界面。启动前端之前，在两个独立终端从主仓库根目录分别运行：
+
+```powershell
+. ./scripts/activate-dev.ps1
+cd AisleRank
+python -m uvicorn aislerank.main:app --host 127.0.0.1 --port 8001 --reload
+```
+
+```powershell
+. ./scripts/activate-dev.ps1
+cd AislePilot
+python -m uvicorn aislepilot.main:app --host 127.0.0.1 --port 8002 --reload
+```
+
+另开一个终端启动 Go 网关：
+
+```powershell
+. ./scripts/activate-dev.ps1
+cd gateway
+go run ./cmd/gateway
+```
+
+首次安装依赖请先按主仓库 README 操作。`vite dev` 与 `vite preview` 将所有 `/api` 请求转发到 `http://127.0.0.1:8090` 的 Go 网关，再由网关调用 Python。网关的环境变量、超时和启动方法见 [gateway/README.md](../gateway/README.md)。
+
+| 前端请求（均经过 Go 网关） | 最终上游 | 用途 |
+| --- | --- | --- |
+| `/api/rank/healthz` | `http://127.0.0.1:8001/healthz` | Rank 连接状态 |
+| `/api/rank/v1/products/search?q=...` | Rank 搜索接口 | 英文关键词、分页、分组展开、预算/币种、最低评分和排序选项 |
+| `/api/rank/v1/products/{id}` | Rank 详情接口 | 商品详情和来源 |
+| `/api/pilot/healthz` | `http://127.0.0.1:8002/healthz` | Pilot 连接状态 |
+| `/api/pilot/v1/chat` | Pilot 对话接口 | 消息与服务返回的 session_id |
+
+Rank 已接通 TF-IDF 搜索/详情。先在工作区根目录运行 `python scripts/build-search-sample.py`，再按 Rank README 设置目录，首次搜索建立索引。可用 `guitar`、`cleanser` 等英文关键词验证；中文转换及自然语言功能核实尚未接入，相关能力限制会显示错误。未知价格/币种不能满足硬预算，真实样本设置预算后可能无结果。默认每页最多 10 张卡片、每个父商品最多默认显示两条，提供“展开更多”和分页。展开及翻页沿用已经提交的查询和过滤，不受未提交的输入修改影响。详情携带来源标识，确保仍为点击的那条记录。
+
+可选价格升序（按所选币种）和平均评分优先，后者同时显示评价数。Pilot 聊天返回 501 时，页面显示“该功能准备中”。会话 ID 传递逻辑保留，「新对话」清空 ID；这不表示后端已实现多轮记忆。请求具有加载状态、重复提交保护和 30 秒超时。
+
+如需更改网关地址，复制 `.env.example` 为 `.env.local` 并修改 `GATEWAY_PROXY_TARGET`，重启 Vite。旧的 `RANK_PROXY_TARGET` / `PILOT_PROXY_TARGET` 不再使用。Python 上游地址在 Go 进程中通过 `GATEWAY_RANK_URL` / `GATEWAY_PILOT_URL` 设置。`VITE_RANK_API_BASE` / `VITE_PILOT_API_BASE` 是浏览器访问的接口前缀，在构建时写入，默认保留 `/api/rank` 与 `/api/pilot`。前端环境变量不能放密钥。
+
+生产镜像内 Nginx 将 `/api/` 代理到 `host.docker.internal:8090` 的 Go 网关，Compose 已添加宿主机网关映射。宿主机运行网关时，需设置 `GATEWAY_ADDR` 使其监听容器可访问的地址；Python 可继续只监听网关可访问的本机地址。网关部署在其他机器或 Docker 网络时，应调整 `nginx.conf` 上游地址。8090 避开了生产前端使用的宿主机 8080。Go 网关和 Python 服务仍需单独启动或部署，现有前端发布流程不负责启动它们。
 
 ## 检查与构建
 
@@ -44,9 +86,9 @@ npm.cmd run preview
 npx.cmd shadcn@latest add input dialog
 ```
 
-当前是可交互的前端演示，商品图片、原始名称、店铺及参数来自同一条历史元数据记录。支持关键词搜索、品类筛选、收藏（本机浏览器保存）、详情来源和最多 3 件商品对比。12 件样本中 10 件价格缺失，2 件只有历史价格数值，均无明确币种：缺失价格显示未知，有数值的标注历史记录及币种未标注。USD 预算会排除缺失价格/币种的记录，价格排序暂不可用。不会把这些历史记录当作当前售价或库存。
+静态演示模式是独立的本地展示，商品图片、原始名称、店铺及参数来自同一条历史元数据记录。支持关键词搜索、品类筛选、收藏（本机浏览器保存）、详情来源和最多 3 件商品对比。12 件样本中 10 件价格缺失，2 件只有历史价格数值，均无明确币种：缺失价格显示未知，有数值的标注历史记录及币种未标注。USD 预算会排除缺失价格/币种的记录，价格排序暂不可用。不会把这些历史记录当作当前售价或库存。
 
-购物助手仍使用本地规则，不连接大模型、不保留跨轮约束、不执行购买。实验结果页没有虚构模型成绩。后续对接 Python/FastAPI，LLM 密钥保留在后端，不能放入前端环境变量。
+静态演示中的购物助手使用本地规则，不连接大模型、不保留跨轮约束、不执行购买。后端模式调用 Pilot 对话接口。实验结果页没有虚构模型成绩。LLM 密钥保留在后端，不能放入前端环境变量。
 
 商品记录是随前端打包的静态小样本，图片通过 `<img src="原始图片URL">` 在浏览器运行时请求，不再复制到前端或构建产物中。使用原生 `loading="lazy"`，浏览器按距离视口的情况加载并正常利用 HTTP 缓存；外链失效时显示图片不可用。该方式需要浏览器能访问 Amazon 图片域名。
 
@@ -57,7 +99,7 @@ npx.cmd shadcn@latest add input dialog
 python scripts/export-frontend-catalog.py
 ```
 
-导出脚本核验商品 ID、名称与原始图片 URL 的对应关系，不再读取或复制图片文件，不修改原始数据。来源中的图片 SHA-256 是先前提取样本时的记录，不保证外部服务器将来返回相同内容。当前尚未通过后端 API 动态查询商品。
+导出脚本核验商品 ID、名称与原始图片 URL 的对应关系，不再读取或复制图片文件，不修改原始数据。来源中的图片 SHA-256 是先前提取样本时的记录，不保证外部服务器将来返回相同内容。这些静态样本仅用于静态演示；后端模式单独通过 API 查询，不会混用数据。
 
 ## 浏览器验证
 
@@ -74,6 +116,15 @@ npm.cmd run test:e2e
 ```
 
 测试覆盖搜索/预算/空结果、来源详情、收藏持久化、对比上限、演示聊天及手机布局。截图保存在 `test-results/`。如果终端配置了 HTTP 代理，需要让 `127.0.0.1,localhost` 绕过代理，否则本地服务探测可能失败。
+
+API 工程测试使用明确的 fixture 响应，覆盖参数映射、商品详情、501/空结果/网络失败区分，以及会话 ID 传递和重置。启动 Go 网关和真实的两个 Python 后端后，还可以验证完整链路及网关请求编号：
+
+```powershell
+$env:AISLE_LIVE_SERVICES = '1'
+npm.cmd run test:e2e -- tests/services-live.spec.ts
+```
+
+该联通测试验证真实健康检查、通过 Go 返回的商品搜索与精确来源详情，以及 Pilot 的 501 响应；不代表跨语言、语义属性核实、Agent 或真实检索质量已完成。
 
 ## 发布与部署
 

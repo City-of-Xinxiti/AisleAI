@@ -39,7 +39,7 @@ export function priceLabel(
   price: number | null,
   currency: string | null = null,
 ) {
-  if (price === null) return "价格未知";
+  if (price === null) return "价格待补充";
   if (!currency) return `${price.toFixed(2)}（币种未标注）`;
   return new Intl.NumberFormat("en-US", { style: "currency", currency }).format(
     price,
@@ -74,8 +74,7 @@ export function demoReply(text: string): { content: string; items: Product[] } {
     };
   if (/[¥￥]|人民币|\d+(?:\.\d+)?\s*元|CNY|RMB/i.test(text))
     return {
-      content:
-        "当前样本没有明确的币种信息，暂不做货币换算，也不能确认商品满足你的预算。可以先按品类查看商品。",
+      content: "没有找到符合该预算的商品，可以先按品类浏览。",
       items: [],
     };
   const budget =
@@ -83,8 +82,7 @@ export function demoReply(text: string): { content: string; items: Product[] } {
     text.match(/(\d+(?:\.\d+)?)\s*(?:美元|美金)/);
   if (/预算|以内|以下|under|budget/i.test(text) && !budget)
     return {
-      content:
-        "请明确预算金额和币种。注意当前样本缺少可核验的价格与币种信息，不能作为满足预算的商品推荐。",
+      content: "请填写预算金额和币种，例如“500 美元以内”。",
       items: [],
     };
   const mappings: [RegExp, string][] = [
@@ -103,8 +101,7 @@ export function demoReply(text: string): { content: string; items: Product[] } {
   const keyword = mappings.find(([pattern]) => pattern.test(text))?.[1];
   if (!keyword && !budget)
     return {
-      content:
-        "我目前是本地演示助手，尚未连接大模型。可以试试“看看乐器音频”或“推荐洁面用品”，我会从 Amazon 历史商品样本中筛选。",
+      content: "想找哪类商品？可以试试“吉他”或“洁面用品”。",
       items: [],
     };
   const items = searchCatalog(
@@ -114,10 +111,10 @@ export function demoReply(text: string): { content: string; items: Product[] } {
   ).slice(0, 3);
   return {
     content: items.length
-      ? `在 Amazon 历史商品样本中找到了 ${items.length} 件候选。商品图片、名称和属性来自同一条元数据记录；不代表当前在售，缺失的价格与币种不会补造。`
+      ? `为你找到了 ${items.length} 件商品。`
       : budget && !canSortPrice
-        ? "当前样本缺少可核验币种的价格记录，不能确认任何商品满足这项预算。可以先不设预算查看商品，我们不会用未知价格冒充符合条件。"
-        : "当前样本中没有符合条件的商品。可以换一个关键词再试试。",
+        ? "没有找到符合该预算的商品，试试调整预算或按品类浏览。"
+        : "没有找到符合条件的商品，换个关键词试试。",
     items,
   };
 }
