@@ -5,14 +5,19 @@ import (
 	"net"
 	"net/url"
 	"os"
+	"strconv"
 	"time"
 )
 
 type Config struct {
-	Addr     string
-	RankURL  *url.URL
-	PilotURL *url.URL
-	Timeout  time.Duration
+	CandidateURL *url.URL
+	Canary       int
+	Shadow       int
+	MaxSearch    int
+	Addr         string
+	RankURL      *url.URL
+	PilotURL     *url.URL
+	Timeout      time.Duration
 }
 
 func LoadConfig() (Config, error) {
@@ -38,6 +43,21 @@ func LoadConfig() (Config, error) {
 	config.Timeout, err = time.ParseDuration(get("GATEWAY_UPSTREAM_TIMEOUT", "25s"))
 	if err != nil || config.Timeout <= 0 || config.Timeout > 5*time.Minute {
 		return Config{}, fmt.Errorf("GATEWAY_UPSTREAM_TIMEOUT must be a positive duration at most 5m")
+	}
+	if raw := os.Getenv("GATEWAY_RANK_CANDIDATE"); raw != "" {
+		config.CandidateURL, err = upstreamURL(raw)
+		if err != nil {
+			return Config{}, fmt.Errorf("GATEWAY_RANK_CANDIDATE: %w", err)
+		}
+	}
+	for name, target := range map[string]*int{"GATEWAY_SEARCH_CANARY": &config.Canary, "GATEWAY_SEARCH_SHADOW": &config.Shadow, "GATEWAY_SEARCH_CONCURRENCY": &config.MaxSearch} {
+		*target, err = strconv.Atoi(get(name, "0"))
+		if err != nil || *target < 0 || *target > 10000 {
+			return Config{}, fmt.Errorf("invalid %s", name)
+		}
+	}
+	if config.Canary+config.Shadow > 100 || (config.Canary+config.Shadow > 0 && config.CandidateURL == nil) {
+		return Config{}, fmt.Errorf("invalid search allocation")
 	}
 	return config, nil
 }

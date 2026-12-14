@@ -15,6 +15,15 @@ test("live services are reached through the Go gateway", async ({ page }) => {
     expect(health.status()).toBe(200);
   }
 
+  const completions = await page.request.get("/api/rank/v1/products/suggestions?q=咖啡");
+  expect((await completions.json()).suggestions).toContain("咖啡滤纸");
+
+  const impressions: number[] = [];
+  page.on("request", (request) => {
+    if (!request.url().endsWith("/api/rank/v1/events")) return;
+    const event = request.postDataJSON();
+    if (event.kind === "impression") impressions.push(event.position);
+  });
   const searchResponse = page.waitForResponse((response) =>
     response.url().includes("/api/rank/v1/products/search?"),
   );
@@ -29,7 +38,33 @@ test("live services are reached through the Go gateway", async ({ page }) => {
   await expect(
     page.getByText(first.title, { exact: true }).first(),
   ).toBeVisible();
+  await expect.poll(() => impressions).toContain(1);
+  expect(impressions).not.toContain(10);
+  expect(impressions.filter((position) => position === 1)).toHaveLength(1);
 
+  const saved = page.waitForResponse((response) =>
+    response.url().endsWith("/api/rank/v1/events") &&
+    response.request().postDataJSON()?.kind === "favorite"
+  );
+  await page.getByRole("button", {name:"收藏",exact:true}).first().click();
+  const favorite = await saved;
+  expect(favorite.status()).toBe(200);
+  expect(favorite.request().postDataJSON()).toMatchObject({
+    experiment: body.strategy,
+    search_query: "guitar",
+    catalog_id: body.catalog_id,
+    source_dataset: first.source.dataset,
+    source_record_id: first.source.record_id,
+    product_id: first.product_id,
+  });
+  await expect(page.getByRole("button",{name:"已收藏"}).first()).toBeVisible();
+  const recommendations = await page.request.get(
+    "/api/rank/v1/recommendations?user_id=browser-check&top_k=3",
+  );
+  expect(recommendations.status()).toBe(200);
+  expect((await recommendations.json()).items).toHaveLength(3);
+  await page.getByRole("button", { name: "为我推荐" }).click();
+  await expect(page.getByRole("heading", { name: "为你推荐" })).toBeVisible();
   const detailResponse = await page.request.get(
     `/api/rank/v1/products/${encodeURIComponent(first.product_id)}?${new URLSearchParams({ source_dataset: first.source.dataset, source_record_id: first.source.record_id })}`,
   );

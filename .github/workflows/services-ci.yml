@@ -36,6 +36,12 @@ jobs:
         run: |
           ruff check AisleRank/src AisleRank/tests AislePilot/src AislePilot/tests scripts/check-service-contracts.py scripts/build-search-sample.py
           ruff format --check AisleRank/src AisleRank/tests AislePilot/src AislePilot/tests scripts/check-service-contracts.py scripts/build-search-sample.py
+      - name: Validate local deployment
+        env:
+          RANK_DB_PASSWORD: ci_config_validation
+        run: |
+          docker compose -f AisleRank/deploy/compose.yaml --profile inference config --quiet
+          python -m compileall -q AisleRank/deploy
       - name: Verify shared catalog contract
         run: python scripts/check-service-contracts.py
       - name: Test service infrastructure and search baseline

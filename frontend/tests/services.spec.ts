@@ -94,7 +94,12 @@ test("API images retain views and choose card/detail sizes with fallback", async
     route.fulfill({
       json: {
         catalog_id: "image-fixture",
-        item: { ...product, images },
+        item: {
+          ...product,
+          images,
+          features: ["轻量耳罩"],
+          description: ["可折叠收纳"],
+        },
         warnings: [],
       },
     }),
@@ -111,10 +116,24 @@ test("API images retain views and choose card/detail sizes with fallback", async
     "src",
     images[1].hi_res,
   );
-  await page
-    .getByRole("dialog")
-    .getByRole("button", { name: "关闭", exact: true })
-    .click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("button", { name: "下一张" }).click();
+  await expect(dialog.getByRole("img")).toHaveAttribute("src", images[0].large);
+  await dialog.getByRole("button", { name: "第 1 张商品图" }).click();
+  await expect(dialog.getByRole("img")).toHaveAttribute("src", images[1].hi_res);
+  await expect(dialog.getByText("轻量耳罩")).toBeVisible();
+  await dialog.getByRole("tab", { name: "商品介绍" }).click();
+  await expect(dialog.getByText("可折叠收纳")).toBeVisible();
+  await dialog.getByRole("tab", { name: "来源信息" }).click();
+  await expect(dialog.getByText(/来源：/)).toBeVisible();
+  await page.route("**/api/rank/v1/events", (route) =>
+    route.fulfill({ json: { recorded: true } }),
+  );
+  await dialog.getByRole("button", { name: "收藏商品" }).click();
+  await expect(dialog.getByRole("button", { name: "已收藏" })).toBeVisible();
+  await dialog.getByRole("button", { name: "关闭", exact: true }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByRole("button", { name: "已收藏" })).toBeVisible();
 
   await page.route("**/api/rank/v1/products/search?**", (route) =>
     route.fulfill({
@@ -179,6 +198,7 @@ test("group expansion keeps submitted filters and default pagination stays indep
   await page.route("**/api/rank/v1/products/search?**", async (route) => {
     const params = new URL(route.request().url()).searchParams;
     expect(params.get("q")).toBe("guitar");
+    expect(params.get("top_k")).toBe("12");
     expect(params.get("max_price")).toBe("50");
     expect(params.get("currency")).toBe("USD");
     const expanded = params.get("group_id") === "GROUP";
@@ -284,4 +304,24 @@ test("chat displays a concise availability message", async ({ page }) => {
     .first()
     .click();
   await expect(page.getByRole("alert")).toContainText("该功能准备中");
+});
+
+test("suggested search replaces an empty query and retains filters", async ({page}) => {
+  await page.route("**/api/rank/v1/products/suggestions?**", route=>route.fulfill({json:{suggestions:["咖啡滤纸"]}}));
+  await page.route("**/api/rank/v1/products/search?**", route=>{
+    const params=new URL(route.request().url()).searchParams;
+    const empty=params.get("q")==="咖啡机";
+    expect(params.get("page")).toBe("1");
+    expect(params.get("max_price")).toBe("50");
+    return route.fulfill({json:{catalog_id:"coffee",items:empty?[]:[product],warnings:[],suggestions:empty?["咖啡滤纸"]:[]}});
+  });
+  await page.goto("/");
+  const box=page.getByLabel("搜索商品",{exact:true});
+  await box.fill("咖啡机");
+  await page.getByLabel(/最高预算/).first().fill("50");
+  await page.getByRole("button",{name:"搜索",exact:true}).click();
+  await expect(page.getByText("没有找到符合条件的商品。")).toBeVisible();
+  await page.getByRole("button",{name:"咖啡滤纸"}).click();
+  await expect(box).toHaveValue("咖啡滤纸");
+  await expect(page.getByText(product.title).first()).toBeVisible();
 });

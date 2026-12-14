@@ -13,7 +13,7 @@
 - [AislePilot](AislePilot/README.md)：购物 Agent 服务，默认本地端口 8002。
 - [接口约定](contracts/README.md)：两个独立包共享的商品契约与请求边界。
 
-Rank 已接通元数据加载、英文 TF-IDF 召回、预算/最低评分过滤、排序选项、分组分页和详情查询。首次搜索或详情请求按配置加载目录并建立索引，健康检查不触发加载。多语言转换、评论证据核实、个性化、学习排序、推荐和 Pilot Agent 尚未实现；推荐与聊天仍返回 501。先阅读两个项目的 `docs/learning-tasks.md`。
+Rank 提供中英文关键词检索、过滤、分组分页、详情、推荐及反馈记录。可选用 Elasticsearch、多语言向量、双塔和学习排序。[工作包与实测结果](AisleRank/experiments/README.md)列出各项验收进度。Pilot 对话入口当前返回 501。
 
 首次安装或恢复开发环境后，在主仓库根目录执行：
 

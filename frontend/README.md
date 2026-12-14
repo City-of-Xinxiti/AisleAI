@@ -49,9 +49,9 @@ go run ./cmd/gateway
 | `/api/pilot/healthz` | `http://127.0.0.1:8002/healthz` | Pilot 连接状态 |
 | `/api/pilot/v1/chat` | Pilot 对话接口 | 消息与服务返回的 session_id |
 
-Rank 已接通 TF-IDF 搜索/详情。先在工作区根目录运行 `python scripts/build-search-sample.py`，再按 Rank README 设置目录，首次搜索建立索引。可用 `guitar`、`cleanser` 等英文关键词验证；中文转换及自然语言功能核实尚未接入，相关能力限制会显示错误。未知价格/币种不能满足硬预算，真实样本设置预算后可能无结果。默认每页最多 10 张卡片、每个父商品最多默认显示两条，提供“展开更多”和分页。展开及翻页沿用已经提交的查询和过滤，不受未提交的输入修改影响。详情携带来源标识，确保仍为点击的那条记录。
+Rank 搜索支持吉他、咖啡机、麦克风等中文词和英文关键词。预算需要币种和已知价格。默认每页 12 条，同一父商品在默认结果序列中最多 2 条。详情按来源精确查询。点击“为我推荐”获取当前浏览器访客的结果，浏览与收藏会更新下一次推荐。
 
-可选价格升序（按所选币种）和平均评分优先，后者同时显示评价数。Pilot 聊天返回 501 时，页面显示“该功能准备中”。会话 ID 传递逻辑保留，「新对话」清空 ID；这不表示后端已实现多轮记忆。请求具有加载状态、重复提交保护和 30 秒超时。
+排序选项包括相关性、价格升序和平均评分降序。请求超时为 30 秒。新对话会清空会话 ID。
 
 如需更改网关地址，复制 `.env.example` 为 `.env.local` 并修改 `GATEWAY_PROXY_TARGET`，重启 Vite。旧的 `RANK_PROXY_TARGET` / `PILOT_PROXY_TARGET` 不再使用。Python 上游地址在 Go 进程中通过 `GATEWAY_RANK_URL` / `GATEWAY_PILOT_URL` 设置。`VITE_RANK_API_BASE` / `VITE_PILOT_API_BASE` 是浏览器访问的接口前缀，在构建时写入，默认保留 `/api/rank` 与 `/api/pilot`。前端环境变量不能放密钥。
 
@@ -124,7 +124,7 @@ $env:AISLE_LIVE_SERVICES = '1'
 npm.cmd run test:e2e -- tests/services-live.spec.ts
 ```
 
-该联通测试验证真实健康检查、通过 Go 返回的商品搜索与精确来源详情，以及 Pilot 的 501 响应；不代表跨语言、语义属性核实、Agent 或真实检索质量已完成。
+联通测试检查真实健康状态、搜索与详情、收藏、推荐、网关请求编号以及 Pilot 对话入口。
 
 ## 发布与部署
 

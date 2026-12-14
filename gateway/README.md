@@ -40,6 +40,7 @@ Go 服务不自动读取 `.env`。例如在启动命令前设置 `$env:GATEWAY_A
 | `GET /api/rank/v1/products/search` | Rank `GET /v1/products/search` |
 | `GET /api/rank/v1/products/{product_id}` | Rank `GET /v1/products/{product_id}` |
 | `GET /api/rank/v1/recommendations` | Rank `GET /v1/recommendations` |
+| `POST /api/rank/v1/events` | Rank `POST /v1/events` |
 | `GET /api/pilot/healthz` | Pilot `GET /healthz` |
 | `POST /api/pilot/v1/chat` | Pilot `POST /v1/chat` |
 

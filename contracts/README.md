@@ -1,8 +1,12 @@
-# 服务边界与目录契约 v0.3
+# 服务边界与目录契约 v0.4
+
+Rank 健康检查 implementation 增加 indexed。POST /v1/events 可选提供 catalog_id、source_dataset、source_record_id、search_query。来源文件与行号成对传入。目录版本过期返回 409。查询用于提取排序特征。搜索响应的可选 page_strategy 绑定目录及搜索策略。后续翻页和分组展开原样回传 page_strategy。版本切换返回 409，已固定的语义策略暂时不可用时返回 503。搜索响应的可选 strategy 标识服务版本和模型摘要，前端通过事件的 experiment 回传，反馈按策略匹配。
+
+搜索可选传入 user_id，相关性排序使用最近行为。响应 suggestions 为可点击的替代搜索词列表。GET /v1/products/suggestions 接受 q 和 limit，返回 suggestions。客户端选中建议后从第一页重新查询。事件新增 view、cart、purchase，可选 event_time（Unix 秒）和 experiment。
 
 前端通过 Go 网关调用 AisleRank 搜索/详情和 AislePilot 对话；AislePilot 的商品工具预留了调用 AisleRank 的 HTTP 适配器。两个 Python 包独立安装、独立启动，不导入对方的算法实现。
 
-Rank 已接通英文 TF-IDF 搜索和详情；无目录配置或加载失败返回 503，未知商品/来源返回 404，推荐和 Pilot 聊天仍返回 501。格式不合法及查询能力不支持返回 422。健康检查不触发索引加载，Rank 额外返回 catalog_ready 与 record_count。
+Rank 提供搜索、详情、推荐和交互事件写入。目录加载错误返回 503，未知商品或来源返回 404，参数错误返回 422。Pilot 对话入口返回 501。
 
 ## HTTP 入口
 
@@ -32,7 +36,7 @@ python scripts/check-service-contracts.py
 | `Product` | `product_id`、`title`、`description`、`features`、`images`、可空 `average_rating`/`rating_number`/`price`/`currency`/`score`、`source` |
 | `SearchOptions` | 分页、分组、排序、预算和最低评分参数 |
 | `SearchGroup` | `product_id`、该父商品过滤后的 `total_matches` |
-| `SearchResponse` | `catalog_id`、`query`、`items`、`groups`、`total_matches`、`total_groups`、`visible_total`、`page`、`has_more`、`warnings` |
+| `SearchResponse` | `strategy`、`catalog_id`、`query`、`items`、`groups`、`total_matches`、`total_groups`、`visible_total`、`page`、`has_more`、`warnings` |
 | `ProductResponse` | `catalog_id`、`item`、`warnings` |
 | `RecommendationResponse` | `catalog_id`、`user_id`、`items`、`warnings` |
 | `ChatResponse` | `session_id`、`reply`、`products`、`warnings`、可空 `trace_id` |
@@ -43,28 +47,16 @@ v0.2 用 `images: list[ProductImage]` 替换旧版 `image_url`。每个列表元
 
 v0.3 保留描述、特征、平均分和评价数，增加过滤与分组分页。过滤在候选截断前执行；未知价格/币种不能满足硬预算。默认每个父商品在默认结果序列中最多显示 per_group_limit 条，再分页；使用相同搜索和过滤参数加 group_id 展开组内全部匹配记录。分组计数只统计满足当前查询和过滤的记录。items=[] 表示没有匹配或请求页为空，不用于掩盖配置和加载失败。
 
-当前跨语言转换、自然语言硬属性核实尚未配置，API 对已识别的不支持表达明确返回 422；普通关键词得分不能证明功能满足。详情来源参数成对传递，避免同父 ID 的多条记录混用字段。省略来源时取第一条。
+中文词典和英文关键词进入统一检索流程。硬属性依据标题、描述与特征判定。详情来源参数成对传递，省略来源时取第一条。
 
-## 错误与日志
+## 反馈与追踪
 
-已处理的 HTTP 错误使用以下形状：
+`POST /v1/events` 通过网关 `/api/rank/v1/events` 接收 JSON。
 
 ```json
-{
-  "error": {
-    "code": "not_implemented",
-    "message": "A-01/02: implement catalog loading and product search",
-    "issues": []
-  },
-  "request_id": "本次请求生成的 ID"
-}
+{"event_id":"evt-a","user_id":"visitor-a","product_id":"B000S5JGMU","request_id":"list-a","position":1,"kind":"click"}
 ```
 
-响应头包含 `X-Request-ID`。日志记录请求 ID、方法、路径、状态和耗时，不记录查询字符串、对话正文、模型配置或 API Key。422 的 `issues` 给出字段位置和格式错误，不回显原始输入。未处理的程序错误返回通用 `internal_error` 500，只记录异常类型和请求 ID，不泄露异常正文；后续增加领域错误时单独设计。
+同一次列表展示的曝光、点击和收藏共享 request_id。position 从 1 开始，kind 可选 impression、click 或 favorite。首次记录返回 `{"recorded":true}`，相同 event_id 重放返回 false。当前曝光按卡片挂载记录。近期点击和收藏参与推荐。
 
-## 当前边界
-
-- 已有：进程启动、配置、日志、健康检查、OpenAPI、CORS、请求格式校验与未实现响应。
-- 待学习：数据读取/清洗、检索/排序/推荐、模型适配、工具注册与校验、Agent Loop、多轮记忆、评估。
-- 前端默认通过 Go 网关调用骨架服务，开发服务器的 `/?catalog=sample` 提供本地商品样本界面。
-- 本次没有接入真实模型、生成评估成绩、部署服务器或修改原始数据。
+响应包含 X-Request-ID 和 X-Rank-Release，推荐响应还包含 X-Rank-Variant。网关关联 X-Gateway-Request-ID。日志记录方法、路径、状态、耗时与请求编号。

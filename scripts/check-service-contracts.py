@@ -27,7 +27,7 @@ def main() -> None:
             raise SystemExit(
                 f"Catalog contract mismatch: {name}. Update both packages together."
             )
-    print(f"Catalog contract v0.3: {len(models)} model schemas match")
+    print(f"Catalog contract v0.4: {len(models)} model schemas match")
 
 
 if __name__ == "__main__":

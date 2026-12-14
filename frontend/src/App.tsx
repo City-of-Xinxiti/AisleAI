@@ -106,6 +106,8 @@ function App() {
   };
   const selected = products.filter((product) => compared.includes(product.id));
 
+  if (!demoMode) return <ServiceWorkspace view={view} navigate={navigate} draft={prompt} setDraft={setPrompt} />;
+
   return (
     <div className="min-h-svh bg-[#fafbf9]">
       <a
@@ -234,15 +236,6 @@ function App() {
           id="main"
           className={`mx-auto max-w-[1320px] px-5 py-7 sm:px-8 lg:px-10 ${selected.length && (view === "discover" || view === "saved") ? "pb-32" : "pb-10"}`}
         >
-          {!demoMode && (
-            <div>
-              <ServiceWorkspace
-                view={view}
-                draft={prompt}
-                setDraft={setPrompt}
-              />
-            </div>
-          )}
           {demoMode && (view === "discover" || view === "saved") && (
             <CatalogView
               key={view}

@@ -46,9 +46,11 @@ func NewHandler(config Config, logger *slog.Logger) http.Handler {
 	rank := proxy(config.RankURL, "/api/rank", config.Timeout, transport)
 	pilot := proxy(config.PilotURL, "/api/pilot", config.Timeout, transport)
 	register("/api/rank/healthz", http.MethodGet, rank)
-	register("/api/rank/v1/products/search", http.MethodGet, rank)
+	register("/api/rank/v1/products/search", http.MethodGet, searchTraffic(config, rank, transport, logger))
+	register("/api/rank/v1/products/suggestions", http.MethodGet, rank)
 	register("/api/rank/v1/products/{product_id}", http.MethodGet, rank)
 	register("/api/rank/v1/recommendations", http.MethodGet, rank)
+	register("/api/rank/v1/events", http.MethodPost, rank)
 	register("/api/pilot/healthz", http.MethodGet, pilot)
 	register("/api/pilot/v1/chat", http.MethodPost, pilot)
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
@@ -83,6 +85,7 @@ func proxy(target *url.URL, prefix string, timeout time.Duration, transport http
 			pr.Out.URL.Path = strings.TrimPrefix(pr.In.URL.Path, prefix)
 			pr.Out.URL.RawPath = strings.TrimPrefix(pr.In.URL.RawPath, prefix)
 			pr.SetXForwarded()
+			pr.Out.Header.Del("X-Rank-Shadow")
 			pr.Out.Header.Set("X-Gateway-Request-ID", requestID(pr.In))
 			pr.Out.Header.Set("X-Request-ID", requestID(pr.In))
 		},

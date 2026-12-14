@@ -42,7 +42,10 @@ export function selectProductImage(
 }
 
 export type CatalogResult = {
+  suggestions?: string[];
   catalog_id: string;
+  strategy?: string;
+  page_strategy?: string;
   items: ApiProduct[];
   warnings: string[];
   groups?: { product_id: string; total_matches: number }[];

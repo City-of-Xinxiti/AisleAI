@@ -27,6 +27,7 @@ func TestProxyPreservesContracts(t *testing.T) {
 	}{
 		{"GET", "/api/rank/v1/products/search?q=hello%20world&currency=USD&max_price=50", "/v1/products/search?q=hello%20world&currency=USD&max_price=50", "", 501},
 		{"GET", "/api/rank/v1/products/item%2Fone", "/v1/products/item%2Fone", "", 404},
+		{"POST", "/api/rank/v1/events", "/v1/events", `{"kind":"click"}`, 200},
 		{"POST", "/api/pilot/v1/chat", "/v1/chat", `{"message":"hi","session_id":"abc"}`, 422},
 		{"GET", "/api/rank/v1/recommendations?user_id=test", "/v1/recommendations?user_id=test", "", 200},
 	} {
