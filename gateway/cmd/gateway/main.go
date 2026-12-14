@@ -23,7 +23,7 @@ func main() {
 	server := &http.Server{
 		Addr: config.Addr, Handler: gateway.NewHandler(config, logger),
 		ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 10 * time.Second,
-		WriteTimeout: config.Timeout + 5*time.Second, IdleTimeout: 60 * time.Second,
+		WriteTimeout: max(config.Timeout, config.PilotTimeout) + 5*time.Second, IdleTimeout: 60 * time.Second,
 		MaxHeaderBytes: 1 << 20,
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)

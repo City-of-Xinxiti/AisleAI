@@ -28,7 +28,8 @@ go run ./cmd/gateway
 | `GATEWAY_ADDR` | `127.0.0.1:8090` | 监听地址 |
 | `GATEWAY_RANK_URL` | `http://127.0.0.1:8001` | Rank 上游 origin |
 | `GATEWAY_PILOT_URL` | `http://127.0.0.1:8002` | Pilot 上游 origin |
-| `GATEWAY_UPSTREAM_TIMEOUT` | `25s` | 上游单次请求期限，最多 5 分钟 |
+| `GATEWAY_UPSTREAM_TIMEOUT` | `25s` | Rank 与健康检查请求期限，最多 5 分钟 |
+| `GATEWAY_PILOT_TIMEOUT` | `125s` | Pilot 聊天请求期限，最多 5 分钟 |
 
 Go 服务不自动读取 `.env`。例如在启动命令前设置 `$env:GATEWAY_ADDR = '0.0.0.0:8090'`。上游配置只接受 HTTP(S) origin，不带路径、凭证、查询参数。请求不会自动重试。
 
@@ -44,9 +45,9 @@ Go 服务不自动读取 `.env`。例如在启动命令前设置 `$env:GATEWAY_A
 | `GET /api/pilot/healthz` | Pilot `GET /healthz` |
 | `POST /api/pilot/v1/chat` | Pilot `POST /v1/chat` |
 
-`GET /healthz` 和 `/api/healthz` 只检查网关存活。`GET /readyz` 和 `/api/readyz` 并发探测两个上游的 `/healthz`，两者均返回 200 时返回 200，否则返回 503；这不代表检索或 Agent 已实现。
+`GET /healthz` 和 `/api/healthz` 检查网关存活。`GET /readyz` 和 `/api/readyz` 并发探测两个上游，两者均返回 200 时返回 200，否则返回 503。
 
-业务响应的状态码与 JSON 原样保留，包括骨架的 501、参数错误 422 和商品不存在 404。上游无法连接返回 502，等待上游响应超时返回 504，错误格式与前端兼容。响应已经开始传输后发生超时，会中断传输，无法重新返回 JSON 错误。
+业务响应的状态码与 JSON 原样保留。上游无法连接返回 502，等待上游响应超时返回 504。
 
 网关生成 `X-Gateway-Request-ID`。Python 当前独立生成 `X-Request-ID`，网关保留该头及响应正文中的 request_id，并在日志中记录两者，便于关联。网关自身错误的 request_id 与其 X-Request-ID 一致。日志不记录查询字符串、请求正文或凭证。
 
@@ -58,7 +59,7 @@ go vet ./...
 go build -o ../.tools/aisle-gateway.exe ./cmd/gateway
 ```
 
-测试使用本机 HTTP fixture 验证请求路径、查询参数、聊天正文、响应状态及内容、请求编号、超时、离线和健康检查。配置 Rank 元数据目录并启动网关和两个真实 Python 服务后，在 frontend 中设置 `$env:AISLE_LIVE_SERVICES = '1'` 再运行 `npm.cmd run test:e2e -- tests/services-live.spec.ts`，可验证浏览器至 Go 至 Python 的完整链路：Rank 搜索和详情返回真实样本，Pilot 聊天仍返回 501。
+测试使用本机 HTTP fixture 验证请求路径、查询参数、聊天正文、响应状态及内容、请求编号、超时、离线和健康检查。启动网关、Rank、Pilot 和 [本地 Qwen](../AislePilot/docs/qwen-local.md) 后，在 frontend 中设置 `$env:AISLE_LIVE_SERVICES = '1'` 并运行 `npm.cmd run test:e2e -- tests/services-live.spec.ts`，可验证搜索、详情和购物对话。
 
 ## 容器
 

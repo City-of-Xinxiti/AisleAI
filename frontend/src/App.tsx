@@ -28,7 +28,7 @@ import { CatalogView } from "@/components/catalog-view";
 import { AssistantView } from "@/components/assistant-view";
 import { ServiceWorkspace } from "@/components/service-workspace";
 import { ProductArt } from "@/components/product-art";
-import { priceLabel, products, type Product } from "@/data/catalog";
+import { demoReply, priceLabel, products, type Product } from "@/data/catalog";
 
 type View = "discover" | "assistant" | "saved";
 const navigation = [
@@ -206,7 +206,7 @@ function App() {
         </div>
       </aside>
 
-      <div className="md:ml-56">
+      <div className={view === "assistant" ? "in-chat md:ml-56" : "md:ml-56"}>
         <header className="sticky top-0 z-20 flex h-16 items-center justify-between gap-3 border-b bg-white/95 px-5 backdrop-blur sm:px-8">
           <div className="flex items-center gap-3">
             <Button
@@ -234,7 +234,7 @@ function App() {
         </header>
         <main
           id="main"
-          className={`mx-auto max-w-[1320px] px-5 py-7 sm:px-8 lg:px-10 ${selected.length && (view === "discover" || view === "saved") ? "pb-32" : "pb-10"}`}
+          className={view === "assistant" ? "bg-white px-4 sm:px-8" : `mx-auto max-w-[1320px] px-5 py-7 sm:px-8 lg:px-10 ${selected.length && (view === "discover" || view === "saved") ? "pb-32" : "pb-10"}`}
         >
           {demoMode && (view === "discover" || view === "saved") && (
             <CatalogView
@@ -244,15 +244,28 @@ function App() {
               {...actions}
             />
           )}
-          {demoMode && (
-            <div hidden={view !== "assistant"}>
-              <AssistantView
-                draft={prompt}
-                setDraft={setPrompt}
-                onDetails={setDetails}
-              />
-            </div>
-          )}
+          <AssistantView
+            active={view === "assistant"}
+            storageKey="aisle-sample-chats"
+            draft={prompt}
+            setDraft={setPrompt}
+            ask={demoReply}
+            renderProducts={(items: Product[]) => (
+              <div className="shop-grid">
+                {items.map((product) => (
+                  <button
+                    key={product.id}
+                    className="overflow-hidden rounded-2xl border text-left text-sm"
+                    onClick={() => setDetails(product)}
+                  >
+                    <ProductArt product={product} className="h-28!" />
+                    <span className="m-3 line-clamp-2">{product.name}</span>
+                    <strong className="m-3 block">{priceLabel(product.price, product.currency)}</strong>
+                  </button>
+                ))}
+              </div>
+            )}
+          />
         </main>
       </div>
 

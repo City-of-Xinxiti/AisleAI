@@ -1,0 +1,242 @@
+.in-chat {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  height: 100dvh;
+  min-height: 0;
+  padding: 0;
+}
+.in-chat > .store-nav {
+  margin-bottom: 0;
+}
+.in-chat > main {
+  min-width: 0;
+  min-height: 0;
+  margin-block: 0;
+}
+.pilot {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  color: #171717;
+}
+.pilot-toolbar {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 4px;
+  padding-block: clamp(8px, 2dvh, 18px);
+  color: #192d24;
+}
+.pilot-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 0 12px;
+  height: 36px;
+  font-size: 14px;
+  color: #45534c;
+  border-radius: 18px;
+}
+.pilot-toolbar > button:last-child {
+  color: #126448;
+  border: 1px solid #dce9e1;
+}
+.pilot-action:hover,
+.pilot-action[data-popup-open] {
+  background: #edf5f0;
+}
+.pilot button,
+.pilot-menu button {
+  cursor: pointer;
+}
+.pilot-menu {
+  display: flex;
+  flex-direction: column;
+  width: min(330px, 90vw);
+  max-height: min(400px, var(--available-height));
+  padding: 10px;
+  border: 1px solid #e7e9e8;
+  border-radius: 18px;
+  background: white;
+  color: #192d24;
+  box-shadow: 0 8px 32px #17241a14, 0 1px 5px #17241a0a;
+  font-size: 14px;
+}
+.pilot-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  vertical-align: middle;
+}
+.pilot-history {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  border-radius: 11px;
+}
+.pilot-icon:hover,
+.pilot-history:hover {
+  background: #0000000a;
+}
+.pilot-history[data-current="true"] {
+  background: #edf5f0;
+}
+@media (hover: hover) {
+  .pilot-history:not(:hover, :focus-within) .pilot-icon {
+    opacity: 0;
+  }
+}
+.pilot-column {
+  width: min(760px, 100% - 48px);
+  margin-inline: auto;
+  overflow-wrap: anywhere;
+  font-size: 16px;
+}
+.pilot-start {
+  display: flex;
+  flex: 1;
+  align-items: safe center;
+  padding-bottom: 12dvh;
+  min-height: 0;
+  overflow: auto;
+}
+.pilot-start h1 {
+  margin-bottom: 28px;
+  text-align: center;
+  font-size: clamp(23px, 3vw, 29px);
+  letter-spacing: -0.025em;
+  line-height: 1.4;
+  font-weight: 500;
+}
+.pilot-bottom {
+  padding: 8px 0 max(26px, env(safe-area-inset-bottom));
+}
+.pilot-composer {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+  border: 1px solid #e1e1e1;
+  border-radius: 29px;
+  padding: 10px 11px;
+  background: white;
+  box-shadow: 0 3px 10px #0000000a, 0 1px 4px #00000008;
+}
+.pilot-composer:focus-within {
+  border-color: #d3d3d3;
+}
+.pilot-composer textarea {
+  flex: 1;
+  min-width: 0;
+  line-height: 24px;
+  padding: 5px 0;
+  outline: none;
+  resize: none;
+  max-height: min(210px, 30dvh);
+  background: transparent;
+}
+.pilot-composer textarea::placeholder {
+  color: #818181;
+}
+.pilot-composer .pilot-icon {
+  border-radius: 50%;
+}
+.pilot-send {
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  height: 34px;
+  width: 34px;
+  border-radius: 50%;
+  background: #111;
+  color: white;
+}
+.pilot-send:hover {
+  background: #333;
+}
+.pilot .pilot-send:disabled {
+  background: #d0d0d0;
+  opacity: 1;
+  cursor: default;
+}
+.pilot-suggestions {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 22px;
+}
+.pilot-suggestions button {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 9px 15px;
+  color: #545454;
+  border: 1px solid #e5e5e5;
+  border-radius: 24px;
+  font-size: 14px;
+}
+.pilot-suggestions button:hover {
+  background: #f7f7f7;
+}
+.pilot .shop-grid {
+  display: grid;
+  grid-template-columns: none;
+  grid-auto-flow: column;
+  grid-auto-columns: max(216px, (100% - 24px) / 3);
+  gap: 12px;
+  overflow-x: auto;
+  scroll-snap-type: x proximity;
+  padding-block: 16px 8px;
+  scrollbar-width: thin;
+}
+.pilot .shop-grid > * {
+  scroll-snap-align: start;
+}
+.pilot .shop-card {
+  padding: 0 0 14px;
+  border-radius: 16px;
+  border-color: #e8e8e8;
+  box-shadow: none;
+}
+.pilot .photo {
+  aspect-ratio: 1.6;
+}
+.pilot .buy-actions button {
+  padding-inline: 8px;
+}
+.pilot .buy-actions button:first-child {
+  background: #f3f3f3;
+  color: #171717;
+}
+.pilot .buy-actions button:hover {
+  background: #eaeaea;
+}
+@media (max-width: 767px) {
+  .pilot-column {
+    width: calc(100% - 8px);
+  }
+  .pilot-suggestions {
+    gap: 7px;
+  }
+  .pilot-suggestions button {
+    gap: 4px;
+    padding: 8px;
+    font-size: 12px;
+  }
+  .pilot-bottom {
+    padding-bottom: max(14px, env(safe-area-inset-bottom));
+  }
+}
+@media (max-height: 520px) {
+  .pilot-start {
+    align-items: start;
+    padding: 10px 0;
+  }
+  .pilot-start h1 {
+    margin-bottom: 16px;
+  }
+}

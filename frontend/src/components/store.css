@@ -323,8 +323,7 @@
   gap: 18px;
   margin: 32px 0 20px;
 }
-.catalog-bar h2,
-.chat-intro h2 {
+.catalog-bar h2 {
   font-size: 25px;
   font-weight: 700;
   letter-spacing: -0.04em;
@@ -521,14 +520,6 @@
   justify-content: center;
   margin-top: 32px;
 }
-.chat-store {
-  max-width: 790px;
-  margin: 40px auto;
-  background: #f4faf6;
-  padding: clamp(18px, 4vw, 44px);
-  border-radius: 24px;
-}
-.chat-intro,
 .empty-store {
   display: flex;
   align-items: center;
@@ -536,24 +527,6 @@
   gap: 10px;
   color: var(--green);
   margin: 64px 0;
-}
-.chat-intro p {
-  color: #5a7161;
-  margin-bottom: 15px;
-}
-.chat-intro button {
-  padding: 8px 18px;
-  background: white;
-  border-radius: 24px;
-  font-size: 14px;
-}
-.chat-store textarea {
-  background: white;
-  min-height: 115px;
-  padding: 16px;
-}
-.chat-store .shop-grid {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 .store [hidden] {
   display: none !important;
@@ -917,16 +890,6 @@
     font-size: 12px;
     padding: 0 6px;
     gap: 3px;
-  }
-  .chat-store {
-    margin: 0 auto;
-  }
-  .chat-store .shop-grid {
-    grid-template-columns: 1fr;
-  }
-  .chat-intro {
-    margin: 38px 0;
-    text-align: center;
   }
 }
 @media (max-width: 510px) {

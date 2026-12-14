@@ -8,9 +8,9 @@ Rank 健康检查 implementation 增加 indexed。POST /v1/events 可选提供 c
 
 搜索可选传入 user_id，相关性排序使用最近行为。响应 suggestions 为可点击的替代搜索词列表。GET /v1/products/suggestions 接受 q 和 limit，返回 suggestions。客户端选中建议后从第一页重新查询。事件新增 view、cart、purchase，可选 event_time（Unix 秒）和 experiment。
 
-前端通过 Go 网关调用 AisleRank 搜索/详情和 AislePilot 对话；AislePilot 的商品工具预留了调用 AisleRank 的 HTTP 适配器。两个 Python 包独立安装、独立启动，不导入对方的算法实现。
+前端通过 Go 网关调用 AisleRank 搜索、详情和 AislePilot 对话。AislePilot 通过 HTTP 向 AisleRank 查询商品，使用本地 Ollama 生成工具调用和回复。
 
-Rank 提供搜索、详情、推荐和交互事件写入。目录加载错误返回 503，未知商品或来源返回 404，参数错误返回 422。Pilot 对话入口返回 501。
+Rank 提供搜索、详情、推荐和交互事件写入。目录加载错误返回 503，未知商品或来源返回 404，参数错误返回 422。Pilot 成功返回 session_id、reply、products、warnings 和 trace_id。后续对话带回 session_id。上游响应异常返回 502，服务不可用返回 503，超时返回 504。
 
 ## HTTP 入口
 

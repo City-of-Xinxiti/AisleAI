@@ -20,6 +20,7 @@ type Config struct {
 	RankURL      *url.URL
 	PilotURL     *url.URL
 	Timeout      time.Duration
+	PilotTimeout time.Duration
 }
 
 func LoadConfig() (Config, error) {
@@ -53,6 +54,10 @@ func LoadConfig() (Config, error) {
 	config.Timeout, err = time.ParseDuration(get("GATEWAY_UPSTREAM_TIMEOUT", "25s"))
 	if err != nil || config.Timeout <= 0 || config.Timeout > 5*time.Minute {
 		return Config{}, fmt.Errorf("GATEWAY_UPSTREAM_TIMEOUT must be a positive duration at most 5m")
+	}
+	config.PilotTimeout, err = time.ParseDuration(get("GATEWAY_PILOT_TIMEOUT", "125s"))
+	if err != nil || config.PilotTimeout <= 0 || config.PilotTimeout > 5*time.Minute {
+		return Config{}, fmt.Errorf("GATEWAY_PILOT_TIMEOUT must be a positive duration at most 5m")
 	}
 	if raw := os.Getenv("GATEWAY_RANK_CANDIDATE"); raw != "" {
 		config.CandidateURL, err = upstreamURL(raw)

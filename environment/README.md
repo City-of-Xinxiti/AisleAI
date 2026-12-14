@@ -1,6 +1,6 @@
 # 本地开发环境
 
-这里管理工具链和基础依赖。前端位于 `frontend/`，Go 统一网关位于 `gateway/`，两个 Python 服务位于 `AisleRank/` 和 `AislePilot/`。Rank 已实现 TF-IDF 搜索基线；高级排序、跨语言转换与 Pilot Agent 尚未实现。Go 负责请求路由、超时、健康检查和追踪，登录、收藏等业务待后续扩展。
+这里管理工具链和基础依赖。前端位于 `frontend/`，Go 统一网关位于 `gateway/`。AisleRank 提供商品搜索与推荐，AislePilot 通过[本地 Qwen](../AislePilot/docs/qwen-local.md)调用商品搜索和详情工具。
 
 ## 在项目目录打开开发终端
 

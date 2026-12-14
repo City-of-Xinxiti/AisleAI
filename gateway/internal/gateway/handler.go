@@ -46,6 +46,12 @@ func NewHandler(config Config, logger *slog.Logger) http.Handler {
 	register("/api/readyz", http.MethodGet, readiness(config, transport))
 	rank := proxy(config.RankURL, "/api/rank", config.Timeout, transport)
 	pilot := proxy(config.PilotURL, "/api/pilot", config.Timeout, transport)
+	chat := pilot
+	if config.PilotTimeout > 0 {
+		chatTransport := transport.Clone()
+		chatTransport.ResponseHeaderTimeout = config.PilotTimeout
+		chat = proxy(config.PilotURL, "/api/pilot", config.PilotTimeout, chatTransport)
+	}
 	register("/api/rank/healthz", http.MethodGet, rank)
 	register("/api/rank/v1/products/search", http.MethodGet, searchTraffic(config, rank, transport, logger))
 	register("/api/rank/v1/products/suggestions", http.MethodGet, rank)
@@ -53,7 +59,7 @@ func NewHandler(config Config, logger *slog.Logger) http.Handler {
 	register("/api/rank/v1/recommendations", http.MethodGet, rank)
 	register("/api/rank/v1/events", http.MethodPost, rank)
 	register("/api/pilot/healthz", http.MethodGet, pilot)
-	register("/api/pilot/v1/chat", http.MethodPost, pilot)
+	register("/api/pilot/v1/chat", http.MethodPost, chat)
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		writeError(w, r, http.StatusNotFound, "not_found", "Route not found")
 	})
@@ -181,6 +187,10 @@ type statusWriter struct {
 }
 
 func (w *statusWriter) WriteHeader(status int) {
+	if status >= 100 && status < 200 && status != http.StatusSwitchingProtocols {
+		w.ResponseWriter.WriteHeader(status)
+		return
+	}
 	if !w.wroteHeader {
 		w.status = status
 		w.wroteHeader = true

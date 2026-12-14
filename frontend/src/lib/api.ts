@@ -71,7 +71,8 @@ export async function api<T>(
   options: RequestInit = {},
 ): Promise<T> {
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 30000);
+  const timeout = service === "pilot" && path === "/v1/chat" ? 130000 : 30000;
+  const timer = setTimeout(() => controller.abort(), timeout);
   const abort = () => controller.abort();
   options.signal?.addEventListener("abort", abort);
   if (options.signal?.aborted) controller.abort();

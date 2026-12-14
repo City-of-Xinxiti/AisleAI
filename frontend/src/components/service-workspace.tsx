@@ -17,7 +17,7 @@ import "./store.css";
 import { ProductDetail } from "./product-detail";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
+import { AssistantView } from "./assistant-view";
 import {
   Dialog,
   DialogContent,
@@ -38,12 +38,6 @@ type ChatReply = {
   reply: string;
   products: ApiProduct[];
   warnings: string[];
-};
-type Message = {
-  role: string;
-  content: string;
-  products?: ApiProduct[];
-  error?: boolean;
 };
 
 function ProductInfo({ product }: { product: ApiProduct }) {
@@ -183,9 +177,6 @@ export function ServiceWorkspace({
   const [result, setResult] = useState<CatalogResult | null>(null);
   const [searchError, setSearchError] = useState("");
   const [searching, setSearching] = useState(false);
-  const [messages, setMessages] = useState<Message[]>([]);
-  const [chatting, setChatting] = useState(false);
-  const [sessionId, setSessionId] = useState<string>();
   const [detail, setDetail] = useState<{
     card: ApiProduct;
     item: ApiProduct;
@@ -193,17 +184,14 @@ export function ServiceWorkspace({
   const [detailError, setDetailError] = useState("");
   const [detailOpen, setDetailOpen] = useState(false);
   const searchController = useRef<AbortController | null>(null);
-  const chatController = useRef<AbortController | null>(null);
   const detailController = useRef<AbortController | null>(null);
   const groupController = useRef<AbortController | null>(null);
   const submittedParams = useRef<URLSearchParams | null>(null);
   const searchLock = useRef(false);
-  const chatLock = useRef(false);
 
   useEffect(() => {
     return () => {
       searchController.current?.abort();
-      chatController.current?.abort();
       detailController.current?.abort();
       groupController.current?.abort();
     };
@@ -338,44 +326,14 @@ export function ServiceWorkspace({
     }
   }
 
-  async function send() {
-    if (!draft.trim() || chatLock.current) return;
-    chatLock.current = true;
-    const controller = new AbortController();
-    chatController.current = controller;
-    const text = draft.trim();
-    setDraft("");
-    setChatting(true);
-    setMessages((previous) => [...previous, { role: "你", content: text }]);
-    try {
-      const reply = await api<ChatReply>("pilot", "/v1/chat", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          message: text,
-          ...(sessionId ? { session_id: sessionId } : {}),
-        }),
-        signal: controller.signal,
-      });
-      setSessionId(reply.session_id);
-      setMessages((previous) => [
-        ...previous,
-        {
-          role: "AislePilot",
-          content: reply.reply,
-          products: reply.products,
-        },
-      ]);
-    } catch (error) {
-      if (!controller.signal.aborted)
-        setMessages((previous) => [
-          ...previous,
-          { role: "提示", content: errorMessage(error), error: true },
-        ]);
-    } finally {
-      chatLock.current = false;
-      setChatting(false);
-    }
+  async function ask(text: string, sessionId: string | undefined, signal: AbortSignal) {
+    const reply = await api<ChatReply>("pilot", "/v1/chat", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ message: text, session_id: sessionId }),
+      signal,
+    });
+    return { content: reply.reply, items: reply.products, sessionId: reply.session_id };
   }
 
   async function suggest() {
@@ -626,7 +584,7 @@ export function ServiceWorkspace({
     ["家用电器", "咖啡机", "制冰机", "烤箱"],
   ];
   return (
-    <div className="store">
+    <div className={view === "assistant" ? "store in-chat" : "store"}>
       <header className="store-nav">
         <div className="store-width">
           <button
@@ -932,74 +890,14 @@ export function ServiceWorkspace({
             </>
           )}
         </section>
-        <section hidden={view !== "assistant"} className="chat-store space-y-4">
-          <div className="flex items-center justify-between gap-4">
-            <h1 className="page-heading">你的购物搭子</h1>
-            <Button
-              variant="outline"
-              disabled={chatting}
-              onClick={() => {
-                setMessages([]);
-                setSessionId(undefined);
-                setDraft("");
-              }}
-            >
-              新对话
-            </Button>
-          </div>
-          {!messages.length && (
-            <div className="chat-intro">
-              <Sparkles size={32} />
-              <h2>今天想找点什么？</h2>
-              <p>告诉我用途、预算和偏好，一起挑选心仪的商品。</p>
-              {[
-                "适合新手的木吉他",
-                "日常通勤用的降噪耳机",
-                "适合敏感肌的洗面奶",
-              ].map((t) => (
-                <button key={t} onClick={() => setDraft(t)}>
-                  {t}
-                </button>
-              ))}
-            </div>
-          )}
-          <div aria-live="polite" aria-label="聊天记录" className="space-y-4">
-            {messages.map((message, index) => (
-              <div
-                key={index}
-                className="space-y-3 rounded-xl border bg-white p-4"
-              >
-                <p className="text-xs font-semibold">{message.role}</p>
-                <p
-                  role={message.error ? "alert" : undefined}
-                  className="whitespace-pre-wrap text-sm"
-                >
-                  {message.content}
-                </p>
-                {message.products && renderProducts(message.products)}
-              </div>
-            ))}
-          </div>
-          {chatting && <p role="status">正在等待回复…</p>}
-          <form
-            className="space-y-3"
-            onSubmit={(event) => {
-              event.preventDefault();
-              void send();
-            }}
-          >
-            <Textarea
-              aria-label="描述购物需求"
-              maxLength={20000}
-              value={draft}
-              onChange={(event) => setDraft(event.target.value)}
-              placeholder="描述你的购物需求"
-            />
-            <Button type="submit" disabled={chatting || !draft.trim()}>
-              发送消息
-            </Button>
-          </form>
-        </section>
+        <AssistantView
+          active={view === "assistant"}
+          storageKey="aisle-chats"
+          draft={draft}
+          setDraft={setDraft}
+          ask={ask}
+          renderProducts={renderProducts}
+        />
         {view === "saved" && (
           <section>
             <div className="catalog-bar">

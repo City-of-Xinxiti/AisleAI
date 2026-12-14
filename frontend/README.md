@@ -17,7 +17,7 @@ npm.cmd run dev
 
 ## 后端联通
 
-页面默认通过 Go 网关查询商品。开发服务器可使用 `/?catalog=sample` 打开本地样本界面。启动前端之前，在两个独立终端从主仓库根目录分别运行：
+页面默认通过 Go 网关查询商品。开发服务器可使用 `/?catalog=sample` 打开本地样本界面。购物助手使用[本地 Qwen](../AislePilot/docs/qwen-local.md)。准备模型后，在两个独立终端从主仓库根目录分别运行以下命令。
 
 ```powershell
 . ./scripts/activate-dev.ps1
@@ -51,7 +51,9 @@ go run ./cmd/gateway
 
 Rank 搜索支持吉他、咖啡机、麦克风等中文词和英文关键词。预算需要币种和已知价格。默认每页 12 条，同一父商品在默认结果序列中最多 2 条。详情按来源精确查询。点击“为我推荐”获取当前浏览器访客的结果，浏览与收藏会更新下一次推荐。
 
-排序选项包括相关性、价格升序和平均评分降序。请求超时为 30 秒。新对话会清空会话 ID。
+排序选项包括相关性、价格升序和平均评分降序。商品请求超时为 30 秒，对话请求超时为 130 秒。
+
+在原页面的导航中选择“购物助手”，聊天区在当前页面内展开。点击“历史对话”可搜索和切换对话。正式目录与样本目录分别在当前标签页的 `sessionStorage` 中保存最近 20 段对话，空间不足时优先保留近期记录。新对话从独立会话开始，切回历史对话时沿用对应的 `session_id`。删除操作移除当前标签页中的对话记录。
 
 如需更改网关地址，复制 `.env.example` 为 `.env.local` 并修改 `GATEWAY_PROXY_TARGET`，重启 Vite。旧的 `RANK_PROXY_TARGET` / `PILOT_PROXY_TARGET` 不再使用。Python 上游地址在 Go 进程中通过 `GATEWAY_RANK_URL` / `GATEWAY_PILOT_URL` 设置。`VITE_RANK_API_BASE` / `VITE_PILOT_API_BASE` 是浏览器访问的接口前缀，在构建时写入，默认保留 `/api/rank` 与 `/api/pilot`。前端环境变量不能放密钥。
 
@@ -71,7 +73,8 @@ npm.cmd run preview
 
 - `src/App.tsx`：侧边导航、收藏、详情、商品对比和实验结果。
 - `src/components/catalog-view.tsx`：商品搜索、品类、预算、排序与空状态。
-- `src/components/assistant-view.tsx`：演示对话、快捷问题与目录候选。
+- `src/components/assistant-view.tsx` 提供历史对话菜单、聊天记录、输入框和商品卡片区。
+- `src/components/use-conversations.ts` 管理会话切换、请求和历史记录。
 - `src/components/product-art.tsx`：通过原始图片 URL 按需加载，保留懒加载和失败状态。
 - `src/data/amazon-products.json`：12 件 Amazon Reviews 2023 历史商品记录，含图片来源与数据版本。
 - `src/data/catalog.ts`：目录类型、关键词筛选与本地规则助手，后续由 API 适配器替换。

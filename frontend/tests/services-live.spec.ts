@@ -96,7 +96,7 @@ test("live services are reached through the Go gateway", async ({ page }) => {
   );
   await page.getByRole("button", { name: "发送消息", exact: true }).click();
   const chat = await chatResponse;
-  expect(chat.status()).toBe(501);
+  expect(chat.status()).toBe(200);
   expect(chat.headers()["x-gateway-request-id"]).toBeTruthy();
-  await expect(page.getByRole("alert")).toContainText("该功能准备中");
+  await expect(page.getByLabel("聊天记录")).toContainText((await chat.json()).reply);
 });
