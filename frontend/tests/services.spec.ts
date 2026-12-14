@@ -331,3 +331,42 @@ test("suggested search replaces an empty query and retains filters", async ({pag
   await expect(box).toHaveValue("咖啡滤纸");
   await expect(page.getByText(product.title).first()).toBeVisible();
 });
+
+test("chat streams messages, cards and a recoverable error in the same session", async ({ page }) => {
+  const requests: { message: string; session_id?: string }[] = [];
+  const visitors = new Set<string>();
+  await page.route("**/api/pilot/v1/chat", async (route) => {
+    const request = route.request();
+    requests.push(request.postDataJSON());
+    expect(request.headers().accept).toContain("text/event-stream");
+    visitors.add(request.headers()["x-aisle-visitor"]);
+    const frames = requests.length === 1
+      ? [
+          ["status", { text: "正在比较候选商品" }],
+          ["delta", { text: "适合" }],
+          ["delta", { text: "近距离收音。" }],
+          ["products", { items: [product] }],
+          ["done", { session_id: "sse-1", warnings: [] }],
+        ]
+      : [["error", { message: "请求超时，请重试。" }]];
+    await route.fulfill({
+      contentType: "text/event-stream; charset=utf-8",
+      body: frames.map(([event, data]) =>
+        `event: ${event}\r\ndata: ${JSON.stringify(data)}\r\n\r\n`
+      ).join(""),
+    });
+  });
+  await page.goto("/");
+  await page.getByRole("button", { name: "购物助手" }).first().click();
+  const send = async (text: string) => {
+    await page.getByLabel("描述购物需求").first().fill(text);
+    await page.getByRole("button", { name: "发送消息", exact: true }).first().click();
+  };
+  await send("找麦克风");
+  await expect(page.getByText("适合近距离收音。", { exact: true })).toBeVisible();
+  await expect(page.getByText(product.title, { exact: true }).first()).toBeVisible();
+  await send("第一款怎么样");
+  await expect(page.getByRole("alert")).toContainText("请求超时，请重试。");
+  expect(requests[1].session_id).toBe("sse-1");
+  expect([...visitors]).toEqual([expect.stringMatching(/^[\da-f-]{36}$/i)]);
+});

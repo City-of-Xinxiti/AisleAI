@@ -188,7 +188,7 @@ export function AssistantView<T>({
           }}
         >
           <div className="pilot-column space-y-8 py-6">
-            {current.turns.map(({ question, reply, error }, index) => (
+            {current.turns.map(({ question, reply, error, progress }, index) => (
               <article
                 key={current.id + "-" + index}
                 ref={index === current.turns.length - 1 ? latest : null}
@@ -210,7 +210,7 @@ export function AssistantView<T>({
                     )}
                   </div>
                 ) : (
-                  <div className="my-3 size-3 rounded-full bg-current motion-safe:animate-pulse" role="img" aria-label="正在回复" />
+                  <p className="my-3 whitespace-pre-wrap text-neutral-600" role="status">{progress || "正在回复…"}</p>
                 )}
               </article>
             ))}

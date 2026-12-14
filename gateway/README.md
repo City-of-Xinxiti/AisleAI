@@ -43,7 +43,8 @@ Go 服务不自动读取 `.env`。例如在启动命令前设置 `$env:GATEWAY_A
 | `GET /api/rank/v1/recommendations` | Rank `GET /v1/recommendations` |
 | `POST /api/rank/v1/events` | Rank `POST /v1/events` |
 | `GET /api/pilot/healthz` | Pilot `GET /healthz` |
-| `POST /api/pilot/v1/chat` | Pilot `POST /v1/chat` |
+| `POST /api/pilot/v1/chat` | Pilot `POST /v1/chat`，Accept 支持 JSON 和 text/event-stream |
+| `POST /api/pilot/v1/chat/stream` | Pilot `POST /v1/chat/stream`，逐事件转发 |
 
 `GET /healthz` 和 `/api/healthz` 检查网关存活。`GET /readyz` 和 `/api/readyz` 并发探测两个上游，两者均返回 200 时返回 200，否则返回 503。
 

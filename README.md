@@ -13,7 +13,7 @@
 - [AislePilot](AislePilot/README.md)：购物 Agent 服务，默认本地端口 8002。
 - [接口约定](contracts/README.md)：两个独立包共享的商品契约与请求边界。
 
-Rank 提供中英文关键词检索、过滤、分组分页、详情、推荐及反馈记录。可选用 Elasticsearch、多语言向量、双塔和学习排序。[工作包与实测结果](AisleRank/experiments/README.md)列出各项验收进度。Pilot 对话入口当前返回 501。
+Rank 提供中英文关键词检索、过滤、分组分页、详情、推荐及反馈记录。可选用 Elasticsearch、多语言向量、双塔和学习排序。[工作包与实测结果](AisleRank/experiments/README.md)列出各项验收进度。Pilot 使用本地 Qwen 理解需求并调用 Rank，支持在购物页连续追问、修改条件、查看商品和流式回复。见 [Pilot 评估与训练](AislePilot/docs/evaluation.md)。
 
 首次安装或恢复开发环境后，在主仓库根目录执行：
 

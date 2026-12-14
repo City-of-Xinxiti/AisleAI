@@ -1,6 +1,7 @@
 package gateway
 
 import (
+	"bufio"
 	"encoding/json"
 	"io"
 	"log/slog"
@@ -142,5 +143,46 @@ func TestConfigRejectsInvalidUpstreams(t *testing.T) {
 	t.Setenv("GATEWAY_PILOT_URL", "http://127.0.0.1:8002")
 	if _, err := LoadConfig(); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestChatStreamFlushesBeforeCompletion(t *testing.T) {
+	release := make(chan struct{})
+	handler := handlerFor(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/v1/chat/stream" || r.Header.Get("X-Aisle-Visitor") != "visitor-id" {
+			t.Errorf("unexpected stream request %s", r.URL.Path)
+		}
+		w.Header().Set("Content-Type", "text/event-stream")
+		_, _ = io.WriteString(w, "event: status\ndata: {}\n\n")
+		w.(http.Flusher).Flush()
+		select {
+		case <-release:
+			_, _ = io.WriteString(w, "event: done\ndata: {}\n\n")
+		case <-r.Context().Done():
+		}
+	}), 4*time.Second)
+	server := httptest.NewServer(handler)
+	defer server.Close()
+	req, err := http.NewRequest(http.MethodPost, server.URL+"/api/pilot/v1/chat/stream", strings.NewReader("{}"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.Header.Set("X-Aisle-Visitor", "visitor-id")
+	client := server.Client()
+	client.Timeout = 2 * time.Second
+	response, err := client.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer response.Body.Close()
+	reader := bufio.NewReader(response.Body)
+	line, err := reader.ReadString('\n')
+	close(release)
+	if err != nil || line != "event: status\n" {
+		t.Fatalf("first frame %q, %v", line, err)
+	}
+	rest, err := io.ReadAll(reader)
+	if err != nil || !strings.Contains(string(rest), "event: done") {
+		t.Fatalf("missing done event %q, %v", rest, err)
 	}
 }

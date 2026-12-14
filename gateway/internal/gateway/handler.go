@@ -60,6 +60,7 @@ func NewHandler(config Config, logger *slog.Logger) http.Handler {
 	register("/api/rank/v1/events", http.MethodPost, rank)
 	register("/api/pilot/healthz", http.MethodGet, pilot)
 	register("/api/pilot/v1/chat", http.MethodPost, chat)
+	register("/api/pilot/v1/chat/stream", http.MethodPost, chat)
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		writeError(w, r, http.StatusNotFound, "not_found", "Route not found")
 	})

@@ -47,7 +47,8 @@ go run ./cmd/gateway
 | `/api/rank/v1/products/search?q=...` | Rank 搜索接口 | 英文关键词、分页、分组展开、预算/币种、最低评分和排序选项 |
 | `/api/rank/v1/products/{id}` | Rank 详情接口 | 商品详情和来源 |
 | `/api/pilot/healthz` | `http://127.0.0.1:8002/healthz` | Pilot 连接状态 |
-| `/api/pilot/v1/chat` | Pilot 对话接口 | 消息与服务返回的 session_id |
+| `/api/pilot/v1/chat` | Pilot 对话接口 | 消息、会话编号和访客标识，支持 JSON 与流式回复 |
+| `/api/pilot/v1/chat/stream` | Pilot 流式接口 | status、delta、products、done 和 error |
 
 Rank 搜索支持吉他、咖啡机、麦克风等中文词和英文关键词。预算需要币种和已知价格。默认每页 12 条，同一父商品在默认结果序列中最多 2 条。详情按来源精确查询。点击“为我推荐”获取当前浏览器访客的结果，浏览与收藏会更新下一次推荐。
 
@@ -132,3 +133,19 @@ npm.cmd run test:e2e -- tests/services-live.spec.ts
 ## 发布与部署
 
 已提供 GitHub Actions 检查、GHCR 镜像发布，以及 staging/production 的 Docker Compose 部署和回滚脚本。服务器接入、审批规则与实际发布步骤见 [部署说明](../deploy/README.md)。
+
+## 购物助手联调
+
+购物页沿用 `/api/pilot/v1/chat`，通过 Accept 请求事件流，兼容原有 JSON。浏览器把 localStorage 中的 `aisle-visitor` 作为 X-Aisle-Visitor 发送，sessionStorage 保存当前标签页最近 20 个对话。删除页面历史会清除该标签页的记录。偏好可在聊天中用“查看购物偏好”和“清空购物偏好”管理。
+
+在 AisleAI 根目录准备好 Python、Go、Node、本地 Ollama 和 Rank 后，运行两轮麦克风实测。Playwright 独立启动 Pilot、网关和预览服务，端口分别为 18102、18190 和 15173。
+
+```powershell
+. ./scripts/activate-dev.ps1
+Set-Location frontend
+npm.cmd run build
+$env:NO_PROXY = "127.0.0.1,localhost"
+$env:PLAYWRIGHT_CHANNEL = "msedge"
+$env:AISLE_LIVE_PILOT = "1"
+node node_modules/@playwright/test/cli.js test --config playwright.pilot.config.ts
+```

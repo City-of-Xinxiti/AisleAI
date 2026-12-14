@@ -6,9 +6,10 @@ export type Ask<T> = (
   text: string,
   sessionId: string | undefined,
   signal: AbortSignal,
+  progress: (text: string) => void,
 ) => Reply<T> | Promise<Reply<T>>;
 
-type Turn<T> = { question: string; reply?: Reply<T>; error?: string };
+type Turn<T> = { question: string; reply?: Reply<T>; error?: string; progress?: string };
 type Conversation<T> = { id: string; sessionId?: string; turns: Turn<T>[] };
 
 function restore<T>(key: string): Conversation<T>[] {
@@ -69,7 +70,10 @@ export function useConversations<T>(key: string, ask: Ask<T>) {
 
     const turn: Turn<T> = { question };
     try {
-      turn.reply = await ask(question, chat.sessionId, controller.signal);
+      turn.reply = await ask(question, chat.sessionId, controller.signal, (progress) => {
+        setChats((all) => all.map((item) => item.id === chatId
+          ? { ...item, turns: [...turns, { question, progress }] } : item));
+      });
     } catch (error) {
       turn.error = controller.signal.aborted ? "已停止回复" : errorMessage(error);
     } finally {

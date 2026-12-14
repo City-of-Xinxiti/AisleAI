@@ -65,10 +65,42 @@ const bases = {
   ),
 };
 
+async function readChat(response: Response, progress: (text: string) => void) {
+  if (!response.body) throw new Error("回复中断，请重试。");
+  const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
+  let buffer = "";
+  let reply = "";
+  let products: ApiProduct[] = [];
+  try {
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) throw new Error("回复中断，请重试。");
+      buffer = (buffer + value).replaceAll("\r\n", "\n");
+      const frames = buffer.split("\n\n");
+      buffer = frames.pop()!;
+      for (const frame of frames) {
+        const lines = frame.split("\n");
+        const event = lines.find((line) => line.startsWith("event:"))?.slice(6).trim();
+        const raw = lines.filter((line) => line.startsWith("data:")).map((line) => line.slice(5)).join("\n");
+        if (!raw) continue;
+        const data = JSON.parse(raw);
+        if (event === "status") progress(data.text);
+        if (event === "delta") progress(reply += data.text);
+        if (event === "products") products = data.items;
+        if (event === "error") throw new Error(data.message);
+        if (event === "done") return { ...data, reply: data.reply ?? reply, products };
+      }
+    }
+  } finally {
+    await reader.cancel().catch(() => {});
+  }
+}
+
 export async function api<T>(
   service: keyof typeof bases,
   path: string,
   options: RequestInit = {},
+  progress?: (text: string) => void,
 ): Promise<T> {
   const controller = new AbortController();
   const timeout = service === "pilot" && path === "/v1/chat" ? 130000 : 30000;
@@ -81,6 +113,9 @@ export async function api<T>(
       ...options,
       signal: controller.signal,
     });
+    if (progress && response.ok && response.headers.get("content-type")?.includes("text/event-stream")) {
+      return await readChat(response, progress) as T;
+    }
     const body = await response.json().catch(() => null);
     if (!response.ok) {
       const messages: Record<number, string> = {

@@ -1,4 +1,31 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
+
+declare global {
+  interface Window {
+    pilotStreams: Promise<string>[];
+  }
+}
+
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => {
+    // Capture event streams at the Fetch boundary while the UI reads its own copy.
+    const fetchResponse = window.fetch.bind(window);
+    window.pilotStreams = [];
+    window.fetch = async (...args) => {
+      const response = await fetchResponse(...args);
+      if (response.url.endsWith("/api/pilot/v1/chat") &&
+          response.headers.get("content-type")?.includes("text/event-stream")) {
+        window.pilotStreams.push(response.clone().text());
+      }
+      return response;
+    };
+  });
+});
+
+async function readStream(page: Page) {
+  await page.waitForFunction(() => window.pilotStreams.length > 0);
+  return page.evaluate(() => window.pilotStreams.shift()!);
+}
 
 // Opt in after starting the gateway, Rank and Pilot.
 test("live services are reached through the Go gateway", async ({ page }) => {
@@ -6,6 +33,7 @@ test("live services are reached through the Go gateway", async ({ page }) => {
     process.env.AISLE_LIVE_SERVICES !== "1",
     "Requires running FastAPI services",
   );
+  test.setTimeout(180000);
   const session = process.env.AISLE_TEST_SESSION;
   if (session) {
     await page.context().addCookies([{
@@ -98,5 +126,52 @@ test("live services are reached through the Go gateway", async ({ page }) => {
   const chat = await chatResponse;
   expect(chat.status()).toBe(200);
   expect(chat.headers()["x-gateway-request-id"]).toBeTruthy();
-  await expect(page.getByLabel("聊天记录")).toContainText((await chat.json()).reply);
+  if (chat.headers()["content-type"]?.includes("text/event-stream")) {
+    const events = (await readStream(page)).split(/\r?\n\r?\n/);
+    const done = events.find((frame) => frame.startsWith("event: done"));
+    expect(done).toBeTruthy();
+    const result = JSON.parse(done!.split("data: ")[1]);
+    expect(result.session_id).toBeTruthy();
+    await expect(page.getByLabel("聊天记录")).toContainText(result.reply);
+  } else {
+    await expect(page.getByLabel("聊天记录")).toContainText((await chat.json()).reply);
+  }
+});
+
+test("live Pilot streams shopping advice in the existing conversation", async ({ page }) => {
+  test.skip(process.env.AISLE_LIVE_PILOT !== "1", "Requires local Qwen and Pilot");
+  test.setTimeout(280000);
+  await page.goto("/");
+  await page.getByRole("button", { name: "购物助手" }).first().click();
+  let sessionId: string | undefined;
+  for (const message of ["想买个麦克风，平时打游戏，偶尔录歌", "台式电脑，键盘很响，帮我找几款"]) {
+    await page.getByLabel("描述购物需求").first().fill(message);
+    const response = page.waitForResponse((r) => r.url().endsWith("/api/pilot/v1/chat"), { timeout: 130000 });
+    await page.getByRole("button", { name: "发送消息", exact: true }).first().click();
+    const chat = await response;
+    expect(chat.status()).toBe(200);
+    expect(chat.request().postDataJSON().session_id).toBe(sessionId);
+    expect(chat.headers()["content-type"]).toContain("text/event-stream");
+    expect(chat.headers()["x-gateway-request-id"]).toBeTruthy();
+    const frames = (await readStream(page)).trim().split(/\r?\n\r?\n/).map((frame) => {
+      const [event, data] = frame.split(/\r?\n/);
+      return { name: event.slice(7), data: JSON.parse(data.slice(6)) };
+    });
+    const done = frames.at(-1)!;
+    expect(frames[0].name).toBe("status");
+    expect(done.name).toBe("done");
+    expect(done.data.trace_id).toBe(chat.headers()["x-request-id"]);
+    const products = frames.find((frame) => frame.name === "products")!.data.items;
+    if (!sessionId) {
+      expect(products).toHaveLength(0);
+      expect(done.data.reply.match(/[?？]/g)).toHaveLength(1);
+      expect(frames.filter((frame) => frame.name === "delta").length).toBeGreaterThan(1);
+    } else {
+      expect(done.data.session_id).toBe(sessionId);
+      expect(products.length).toBeGreaterThan(0);
+    }
+    sessionId = done.data.session_id;
+    expect(sessionId).toBeTruthy();
+    await expect(page.getByLabel("聊天记录").first()).toContainText(done.data.reply);
+  }
 });

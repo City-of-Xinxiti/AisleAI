@@ -40,6 +40,18 @@ type ChatReply = {
   warnings: string[];
 };
 
+function sendProductEvent(event: Record<string, unknown>) {
+  return api("rank", "/v1/events", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      ...event,
+      event_id: crypto.randomUUID(),
+      event_time: Math.floor(Date.now() / 1000),
+    }),
+  });
+}
+
 function ProductInfo({ product }: { product: ApiProduct }) {
   const imageUrl = selectProductImage(product.images, "large");
   return (
@@ -326,13 +338,18 @@ export function ServiceWorkspace({
     }
   }
 
-  async function ask(text: string, sessionId: string | undefined, signal: AbortSignal) {
+  async function ask(
+    text: string,
+    sessionId: string | undefined,
+    signal: AbortSignal,
+    progress: (text: string) => void,
+  ) {
     const reply = await api<ChatReply>("pilot", "/v1/chat", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", Accept: "text/event-stream", "X-Aisle-Visitor": visitor },
       body: JSON.stringify({ message: text, session_id: sessionId }),
       signal,
-    });
+    }, progress);
     return { content: reply.reply, items: reply.products, sessionId: reply.session_id };
   }
 
@@ -365,27 +382,21 @@ export function ServiceWorkspace({
     kind: string,
     requestId: string,
   ) {
-    return api("rank", "/v1/events", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        user_id: visitor,
-        product_id: product.product_id,
-        event_id: crypto.randomUUID(),
-        event_time: Math.floor(Date.now() / 1000),
-        source_dataset: product.source.dataset,
-        source_record_id: product.source.record_id,
-        ...(result?.items.includes(product) &&
-          submittedParams.current?.get("sort") === "relevance" && {
-            catalog_id: result.catalog_id,
-            experiment: result.strategy,
-            search_query:
-              submittedParams.current?.get("q")?.slice(0, 512) ?? undefined,
-          }),
-        request_id: assigned.current.get(product)?.id ?? requestId,
-        position: assigned.current.get(product)?.position ?? position,
-        kind,
-      }),
+    return sendProductEvent({
+      user_id: visitor,
+      product_id: product.product_id,
+      source_dataset: product.source.dataset,
+      source_record_id: product.source.record_id,
+      ...(result?.items.includes(product) &&
+        submittedParams.current?.get("sort") === "relevance" && {
+          catalog_id: result.catalog_id,
+          experiment: result.strategy,
+          search_query:
+            submittedParams.current?.get("q")?.slice(0, 512) ?? undefined,
+        }),
+      request_id: assigned.current.get(product)?.id ?? requestId,
+      position: assigned.current.get(product)?.position ?? position,
+      kind,
     });
   }
 
