@@ -1,11 +1,20 @@
 import { expect, test } from "@playwright/test";
 
-// Opt in after starting Go gateway (8090), Rank (8001) and Pilot (8002).
+// Opt in after starting the gateway, Rank and Pilot.
 test("live services are reached through the Go gateway", async ({ page }) => {
   test.skip(
     process.env.AISLE_LIVE_SERVICES !== "1",
     "Requires running FastAPI services",
   );
+  const session = process.env.AISLE_TEST_SESSION;
+  if (session) {
+    await page.context().addCookies([{
+      name: "aisle_session",
+      value: session,
+      url: process.env.PLAYWRIGHT_BASE_URL!,
+      httpOnly: true,
+    }]);
+  }
   await page.goto("/");
   const gatewayHealth = await page.request.get("/api/healthz");
   expect(gatewayHealth.status()).toBe(200);
@@ -49,6 +58,8 @@ test("live services are reached through the Go gateway", async ({ page }) => {
   await page.getByRole("button", {name:"收藏",exact:true}).first().click();
   const favorite = await saved;
   expect(favorite.status()).toBe(200);
+  if (body.request_id)
+    expect(favorite.request().postDataJSON().request_id).toBe(body.request_id);
   expect(favorite.request().postDataJSON()).toMatchObject({
     experiment: body.strategy,
     search_query: "guitar",

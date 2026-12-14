@@ -15,6 +15,12 @@ const product = {
 };
 
 test.beforeEach(async ({ page }) => {
+  await page.route("**/api/rank/v1/recommendations?**", (route) =>
+    route.fulfill({ json: { catalog_id: "fixture-v1", items: [] } }),
+  );
+  await page.route("**/api/rank/v1/events", (route) =>
+    route.fulfill({ json: { recorded: true } }),
+  );
   await page.route("**/api/*/healthz", (route) =>
     route.fulfill({ json: { status: "ok", implementation: "skeleton" } }),
   );

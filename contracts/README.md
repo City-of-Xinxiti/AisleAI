@@ -1,4 +1,8 @@
-# 服务边界与目录契约 v0.4
+# 服务边界与目录契约 v0.5
+
+共享模式下，搜索与推荐响应提供 `request_id`。客户端按原始列表顺序保存每张卡片的编号和位置。翻页和展开分组产生独立列表。反馈在 24 小时内关联访客、列表、位置、商品、来源、目录和策略，冲突返回 409。服务端从原列表提取相关性查询及策略，记录接收时间。影子搜索跳过列表写入。访客提交 purchase 返回 403。
+
+本机 v5 网关使用 HttpOnly 访客 Cookie。Go 网关签署方法、路径、查询、访客、时间、请求编号、影子标记和正文摘要。Rank 校验 30 秒有效期，签名异常返回 401。浏览器按原格式传入 user_id，签名模式使用网关身份。登录与订单确认由上游业务系统负责。
 
 Rank 健康检查 implementation 增加 indexed。POST /v1/events 可选提供 catalog_id、source_dataset、source_record_id、search_query。来源文件与行号成对传入。目录版本过期返回 409。查询用于提取排序特征。搜索响应的可选 page_strategy 绑定目录及搜索策略。后续翻页和分组展开原样回传 page_strategy。版本切换返回 409，已固定的语义策略暂时不可用时返回 503。搜索响应的可选 strategy 标识服务版本和模型摘要，前端通过事件的 experiment 回传，反馈按策略匹配。
 
@@ -57,6 +61,6 @@ v0.3 保留描述、特征、平均分和评价数，增加过滤与分组分页
 {"event_id":"evt-a","user_id":"visitor-a","product_id":"B000S5JGMU","request_id":"list-a","position":1,"kind":"click"}
 ```
 
-同一次列表展示的曝光、点击和收藏共享 request_id。position 从 1 开始，kind 可选 impression、click 或 favorite。首次记录返回 `{"recorded":true}`，相同 event_id 重放返回 false。当前曝光按卡片挂载记录。近期点击和收藏参与推荐。
+同一次列表展示的曝光、点击和收藏共享 request_id。position 从 1 开始，kind 可选 impression、click 或 favorite。首次记录返回 `{"recorded":true}`，相同 event_id 重放返回 false。卡片可见面积达到 50% 时记录曝光。近期点击和收藏参与推荐。
 
 响应包含 X-Request-ID 和 X-Rank-Release，推荐响应还包含 X-Rank-Variant。网关关联 X-Gateway-Request-ID。日志记录方法、路径、状态、耗时与请求编号。

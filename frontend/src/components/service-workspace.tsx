@@ -141,6 +141,16 @@ export function ServiceWorkspace({
     });
     return () => controller.abort();
   }, [view, favorites, saved]);
+  const assigned = useRef(
+    new WeakMap<ApiProduct, { id: string; position: number }>(),
+  );
+  function bindList(data: CatalogResult) {
+    const id = data.request_id;
+    if (id)
+      data.items.forEach((p, i) =>
+        assigned.current.set(p, { id, position: i + 1 }),
+      );
+  }
   const [featured, setFeatured] = useState<ApiProduct[]>([]);
   const [batch, setBatch] = useState(0);
   useEffect(() => {
@@ -152,6 +162,7 @@ export function ServiceWorkspace({
       { signal: controller.signal },
     )
       .then((data) => {
+        bindList(data);
         if (!controller.signal.aborted) setFeatured(data.items);
       })
       .catch(() => {});
@@ -276,6 +287,7 @@ export function ServiceWorkspace({
       if (!controller.signal.aborted) {
         if (response.page_strategy)
           params.set("page_strategy", response.page_strategy);
+        bindList(response);
         setResult(response);
       }
     } catch (error) {
@@ -309,6 +321,7 @@ export function ServiceWorkspace({
         `/v1/products/search?${params}`,
         { signal: controller.signal },
       );
+      bindList(response);
       if (!controller.signal.aborted)
         setExpandedResult((previous) =>
           page === 1
@@ -376,6 +389,7 @@ export function ServiceWorkspace({
         "/v1/recommendations?" +
           new URLSearchParams({ user_id: visitor, top_k: "6" }),
       );
+      bindList(data);
       setSuggestions(data.items);
       setResult(null);
       setSearchError("");
@@ -410,8 +424,8 @@ export function ServiceWorkspace({
             search_query:
               submittedParams.current?.get("q")?.slice(0, 512) ?? undefined,
           }),
-        request_id: requestId,
-        position,
+        request_id: assigned.current.get(product)?.id ?? requestId,
+        position: assigned.current.get(product)?.position ?? position,
         kind,
       }),
     });

@@ -10,6 +10,8 @@ import (
 )
 
 type Config struct {
+	RolloutFile  string
+	RankSecret   string
 	CandidateURL *url.URL
 	Canary       int
 	Shadow       int
@@ -28,6 +30,14 @@ func LoadConfig() (Config, error) {
 		return fallback
 	}
 	config := Config{Addr: get("GATEWAY_ADDR", "127.0.0.1:8090")}
+	config.RankSecret = get("GATEWAY_RANK_SECRET", "")
+	config.RolloutFile = os.Getenv("GATEWAY_ROLLOUT_FILE")
+	if config.RolloutFile != "" && config.RankSecret == "" {
+		return Config{}, fmt.Errorf("rollout file requires GATEWAY_RANK_SECRET")
+	}
+	if config.RankSecret != "" && len(config.RankSecret) < 32 {
+		return Config{}, fmt.Errorf("GATEWAY_RANK_SECRET requires 32 bytes")
+	}
 	if _, _, err := net.SplitHostPort(config.Addr); err != nil {
 		return Config{}, fmt.Errorf("GATEWAY_ADDR must be host:port")
 	}

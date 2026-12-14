@@ -20,6 +20,7 @@ type requestIDKey struct{}
 
 func NewHandler(config Config, logger *slog.Logger) http.Handler {
 	mux := http.NewServeMux()
+	limiter := &limits{}
 	transport := http.DefaultTransport.(*http.Transport).Clone()
 	transport.Proxy = nil // Service traffic uses explicitly configured upstreams.
 	transport.DialContext = (&net.Dialer{Timeout: 3 * time.Second, KeepAlive: 30 * time.Second}).DialContext
@@ -70,7 +71,9 @@ func NewHandler(config Config, logger *slog.Logger) http.Handler {
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		recorder := &statusWriter{ResponseWriter: w, status: http.StatusOK}
 		started := time.Now()
-		mux.ServeHTTP(recorder, r)
+		if !strings.HasPrefix(r.URL.Path, "/api/rank/") || limiter.prepare(recorder, r, config.RankSecret) {
+			mux.ServeHTTP(recorder, r)
+		}
 		// No query strings, message bodies or credentials are logged.
 		logger.Info("request", "gateway_request_id", id, "upstream_request_id", w.Header().Get("X-Request-ID"),
 			"method", r.Method, "path", r.URL.Path, "status", recorder.status, "duration_ms", time.Since(started).Milliseconds())
@@ -128,6 +131,9 @@ func readiness(config Config, transport http.RoundTripper) http.Handler {
 				defer wg.Done()
 				u := *target
 				u.Path = "/healthz"
+				if name == "rank" && config.RankSecret != "" {
+					u.Path = "/readyz"
+				}
 				req, _ := http.NewRequestWithContext(r.Context(), http.MethodGet, u.String(), nil)
 				req.Header.Set("X-Gateway-Request-ID", requestID(r))
 				response, err := client.Do(req)

@@ -42,6 +42,7 @@ export function selectProductImage(
 }
 
 export type CatalogResult = {
+  request_id?: string;
   suggestions?: string[];
   catalog_id: string;
   strategy?: string;

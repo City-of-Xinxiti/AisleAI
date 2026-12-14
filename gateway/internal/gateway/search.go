@@ -2,14 +2,40 @@ package gateway
 
 import (
 	"context"
+	"crypto/hmac"
 	"crypto/sha256"
 	"encoding/binary"
+	"encoding/json"
 	"io"
 	"log/slog"
 	"net/http"
+	"os"
+	"strconv"
 	"strings"
 	"time"
 )
+
+type snapshotKey struct{}
+
+func allocation(c Config) (int, string) {
+	if c.RolloutFile == "" {
+		return c.Canary, ""
+	}
+	data, err := os.ReadFile(c.RolloutFile)
+	var policy struct {
+		Percent   int
+		Snapshot  string
+		Signature string
+	}
+	if err != nil || json.Unmarshal(data, &policy) != nil || policy.Percent < 1 || policy.Percent > 100 || policy.Snapshot == "" {
+		return 0, ""
+	}
+	expected := mac(c.RankSecret, "rollout:"+strconv.Itoa(policy.Percent)+":"+policy.Snapshot)
+	if !hmac.Equal([]byte(policy.Signature), []byte(expected)) {
+		return 0, ""
+	}
+	return policy.Percent, policy.Snapshot
+}
 
 type candidateTransport struct {
 	http.RoundTripper
@@ -22,7 +48,8 @@ func (t candidateTransport) RoundTrip(req *http.Request) (*http.Response, error)
 	timer := time.AfterFunc(t.cfg.Timeout*2/3, cancel)
 	resp, err := t.RoundTripper.RoundTrip(req.Clone(ctx))
 	stopped := timer.Stop()
-	if stopped && err == nil && resp.StatusCode < 500 {
+	expected, _ := req.Context().Value(snapshotKey{}).(string)
+	if stopped && err == nil && resp.StatusCode < 500 && (expected == "" || resp.Header.Get("X-Rank-Snapshot") == expected) {
 		resp.Body = &candidateBody{resp.Body, cancel}
 		return resp, nil
 	}
@@ -77,11 +104,13 @@ func searchTraffic(c Config, base http.Handler, transport http.RoundTripper, log
 		if candidate != nil && user != "" {
 			sum := sha256.Sum256([]byte("search-v1:" + user))
 			bucket := int(binary.BigEndian.Uint32(sum[:4]) % 100)
-			if bucket < c.Canary {
+			canary, snapshot := allocation(c)
+			if bucket < canary {
+				r = r.WithContext(context.WithValue(r.Context(), snapshotKey{}, snapshot))
 				candidate.ServeHTTP(w, r)
 				return
 			}
-			if bucket < c.Canary+c.Shadow {
+			if bucket < canary+c.Shadow {
 				select {
 				case shadow <- struct{}{}:
 					url := strings.TrimSuffix(c.CandidateURL.String(), "/")
@@ -97,6 +126,9 @@ func searchTraffic(c Config, base http.Handler, transport http.RoundTripper, log
 						}
 						req.Header.Set("X-Gateway-Request-ID", id)
 						req.Header.Set("X-Rank-Shadow", "1")
+						if c.RankSecret != "" {
+							signRank(req, c.RankSecret, user, nil)
+						}
 						status := 0
 						if resp, err := transport.RoundTrip(req); err == nil {
 							status = resp.StatusCode
