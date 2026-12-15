@@ -175,3 +175,19 @@ test("live Pilot streams shopping advice in the existing conversation", async ({
     await expect(page.getByLabel("聊天记录").first()).toContainText(done.data.reply);
   }
 });
+
+test("live Pilot edits preferences on mobile", async ({ page }) => {
+  test.skip(process.env.AISLE_LIVE_PILOT !== "1");
+  await page.setViewportSize({width: 360, height: 780});
+  await page.goto("/");
+  await page.getByRole("button", {name:"购物助手"}).filter({visible:true}).first().click();
+  await page.getByRole("button", {name:"购物偏好"}).click();
+  await page.getByLabel("偏好内容").fill("便携");
+  await page.getByRole("button", {name:"添加",exact:true}).click();
+  await page.getByRole("button", {name:"修改偏好 便携"}).click();
+  await page.getByLabel("偏好内容").fill("轻便");
+  await page.getByRole("button", {name:"保存",exact:true}).click();
+  await page.getByRole("button", {name:"删除偏好 轻便"}).click();
+  await expect(page.getByRole("button", {name:"删除偏好 轻便"})).toHaveCount(0);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
+});

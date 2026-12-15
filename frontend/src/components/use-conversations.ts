@@ -7,9 +7,10 @@ export type Ask<T> = (
   sessionId: string | undefined,
   signal: AbortSignal,
   progress: (text: string) => void,
+  requestId: string,
 ) => Reply<T> | Promise<Reply<T>>;
 
-type Turn<T> = { question: string; reply?: Reply<T>; error?: string; progress?: string };
+type Turn<T> = { question: string; requestId?: string; reply?: Reply<T>; error?: string; progress?: string };
 type Conversation<T> = { id: string; sessionId?: string; turns: Turn<T>[] };
 
 function restore<T>(key: string): Conversation<T>[] {
@@ -64,16 +65,17 @@ export function useConversations<T>(key: string, ask: Ask<T>) {
     requests.current.set(chatId, controller);
     const past = current?.turns ?? [];
     const turns = retry ? past.slice(0, -1) : past;
-    const chat = { id: chatId, sessionId: current?.sessionId, turns: [...turns, { question }] };
+    const requestId = (retry && past.at(-1)?.requestId) || crypto.randomUUID();
+    const chat = { id: chatId, sessionId: current?.sessionId, turns: [...turns, { question, requestId }] };
     select(chatId);
     setChats((all) => [chat, ...all.filter((item) => item.id !== chatId)]);
 
-    const turn: Turn<T> = { question };
+    const turn: Turn<T> = { question, requestId };
     try {
       turn.reply = await ask(question, chat.sessionId, controller.signal, (progress) => {
         setChats((all) => all.map((item) => item.id === chatId
-          ? { ...item, turns: [...turns, { question, progress }] } : item));
-      });
+          ? { ...item, turns: [...turns, { question, requestId, progress }] } : item));
+      }, requestId);
     } catch (error) {
       turn.error = controller.signal.aborted ? "已停止回复" : errorMessage(error);
     } finally {

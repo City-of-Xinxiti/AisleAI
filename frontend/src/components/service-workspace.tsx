@@ -17,6 +17,7 @@ import "./store.css";
 import { ProductDetail } from "./product-detail";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { ShoppingPreferences } from "./shopping-preferences";
 import { AssistantView } from "./assistant-view";
 import {
   Dialog,
@@ -343,10 +344,11 @@ export function ServiceWorkspace({
     sessionId: string | undefined,
     signal: AbortSignal,
     progress: (text: string) => void,
+    requestId: string,
   ) {
     const reply = await api<ChatReply>("pilot", "/v1/chat", {
       method: "POST",
-      headers: { "Content-Type": "application/json", Accept: "text/event-stream", "X-Aisle-Visitor": visitor },
+      headers: { "Content-Type": "application/json", Accept: "text/event-stream", "X-Aisle-Visitor": visitor, "Idempotency-Key": requestId },
       body: JSON.stringify({ message: text, session_id: sessionId }),
       signal,
     }, progress);
@@ -904,6 +906,10 @@ export function ServiceWorkspace({
         <AssistantView
           active={view === "assistant"}
           storageKey="aisle-chats"
+          preferences={<ShoppingPreferences visitor={visitor} />}
+          deleteSession={(sid) => api("pilot", "/v1/sessions/" + encodeURIComponent(sid), {
+            method: "DELETE", headers: { "X-Aisle-Visitor": visitor },
+          })}
           draft={draft}
           setDraft={setDraft}
           ask={ask}

@@ -43,6 +43,8 @@ function CopyReply({ content }: { content: string }) {
 type Props<T> = {
   active: boolean;
   storageKey: string;
+  preferences?: ReactNode;
+  deleteSession?: (sid: string) => Promise<unknown>;
   draft: string;
   setDraft: (text: string) => void;
   ask: Ask<T>;
@@ -50,7 +52,7 @@ type Props<T> = {
 };
 
 export function AssistantView<T>({
-  active, storageKey, draft, setDraft, ask, renderProducts,
+  active, storageKey, preferences, deleteSession, draft, setDraft, ask, renderProducts,
 }: Props<T>) {
   const { chats, current, select, remove, send, pending, stop } = useConversations(storageKey, ask);
   const [historyOpen, setHistoryOpen] = useState(false);
@@ -118,6 +120,7 @@ export function AssistantView<T>({
         <span className="mr-auto flex items-center gap-2 text-base font-semibold tracking-tight sm:text-lg">
           <Sparkles size={18} color="#126448" />AislePilot
         </span>
+        {preferences}
         <Popover.Root
           open={historyOpen}
           onOpenChange={(open) => {
@@ -148,7 +151,7 @@ export function AssistantView<T>({
                       {filter ? "没有匹配的对话" : "暂无历史对话"}
                     </p>
                   )}
-                  {matches.map(({ id, turns }) => (
+                  {matches.map(({ id, turns, sessionId }) => (
                     <div key={id} className="pilot-history" data-current={current?.id === id}>
                       <button className="min-w-0 flex-1 truncate py-2.5 pl-3 text-left" onClick={() => openChat(id)}>
                         {turns[0].question}
@@ -157,8 +160,12 @@ export function AssistantView<T>({
                         className="pilot-icon mr-1 text-neutral-500 hover:text-red-600"
                         title="删除对话"
                         aria-label={"删除对话 " + turns[0].question}
-                        onClick={() => {
+                        onClick={async () => {
                           if (!window.confirm("删除这段对话？")) return;
+                          if (deleteSession && sessionId) {
+                            try { await deleteSession(sessionId); }
+                            catch { window.alert("删除失败，请重试。"); return; }
+                          }
                           if (id === current?.id) setDraft("");
                           remove(id);
                         }}

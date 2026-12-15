@@ -61,6 +61,16 @@ func NewHandler(config Config, logger *slog.Logger) http.Handler {
 	register("/api/pilot/healthz", http.MethodGet, pilot)
 	register("/api/pilot/v1/chat", http.MethodPost, chat)
 	register("/api/pilot/v1/chat/stream", http.MethodPost, chat)
+	mux.HandleFunc("/api/pilot/v1/preferences", func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodGet && r.Method != http.MethodPatch {
+			w.Header().Set("Allow", "GET, PATCH")
+			writeError(w, r, http.StatusMethodNotAllowed, "method_not_allowed", "Method not allowed")
+			return
+		}
+		pilot.ServeHTTP(w, r)
+	})
+	register("/api/pilot/v1/preferences/{id}", http.MethodDelete, pilot)
+	register("/api/pilot/v1/sessions/{id}", http.MethodDelete, chat)
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		writeError(w, r, http.StatusNotFound, "not_found", "Route not found")
 	})

@@ -29,6 +29,10 @@ func TestProxyPreservesContracts(t *testing.T) {
 		{"GET", "/api/rank/v1/products/search?q=hello%20world&currency=USD&max_price=50", "/v1/products/search?q=hello%20world&currency=USD&max_price=50", "", 501},
 		{"GET", "/api/rank/v1/products/item%2Fone", "/v1/products/item%2Fone", "", 404},
 		{"POST", "/api/rank/v1/events", "/v1/events", `{"kind":"click"}`, 200},
+		{"GET", "/api/pilot/v1/preferences", "/v1/preferences", "", 200},
+		{"PATCH", "/api/pilot/v1/preferences", "/v1/preferences", `{"text":"lightweight"}`, 200},
+		{"DELETE", "/api/pilot/v1/preferences/p1", "/v1/preferences/p1", "", 200},
+		{"DELETE", "/api/pilot/v1/sessions/s1", "/v1/sessions/s1", "", 200},
 		{"POST", "/api/pilot/v1/chat", "/v1/chat", `{"message":"hi","session_id":"abc"}`, 422},
 		{"GET", "/api/rank/v1/recommendations?user_id=test", "/v1/recommendations?user_id=test", "", 200},
 	} {
@@ -184,5 +188,22 @@ func TestChatStreamFlushesBeforeCompletion(t *testing.T) {
 	rest, err := io.ReadAll(reader)
 	if err != nil || !strings.Contains(string(rest), "event: done") {
 		t.Fatalf("missing done event %q, %v", rest, err)
+	}
+}
+
+func TestPilotSessionHeaders(t *testing.T) {
+	handler := handlerFor(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("X-Aisle-Visitor") != "visitor" || r.Header.Get("Idempotency-Key") != "attempt" {
+			t.Errorf("missing visitor or retry identifier")
+		}
+		w.WriteHeader(http.StatusOK)
+	}), time.Second)
+	req := httptest.NewRequest("POST", "/api/pilot/v1/chat/stream", nil)
+	req.Header.Set("X-Aisle-Visitor", "visitor")
+	req.Header.Set("Idempotency-Key", "attempt")
+	res := httptest.NewRecorder()
+	handler.ServeHTTP(res, req)
+	if res.Code != http.StatusOK {
+		t.Fatal(res.Code)
 	}
 }
