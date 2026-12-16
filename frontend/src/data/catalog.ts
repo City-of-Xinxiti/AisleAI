@@ -8,6 +8,7 @@ export type Product = {
   category: Exclude<Category, "全部">;
   price: number | null;
   currency: string | null;
+  currency_assumed?: boolean;
   image: string;
   tags: string[];
   keywords: string;
@@ -25,7 +26,17 @@ export type Product = {
   };
 };
 
-export const products = catalog as Product[];
+export const products = (catalog as Product[]).map((item) =>
+  item.price !== null && item.currency === null && item.source.dataset === "Amazon Reviews 2023"
+    ? { ...item, currency: "USD", currency_assumed: true }
+    : item,
+);
+
+export function priceNote(item: Pick<Product, "price" | "currency" | "currency_assumed">) {
+  if (item.price === null) return "";
+  if (item.currency_assumed) return `历史价格 · 假设为 ${item.currency}`;
+  return item.currency ? "历史价格" : "历史价格 · 币种未标注";
+}
 export const categories: Category[] = [
   "全部",
   "美妆个护",

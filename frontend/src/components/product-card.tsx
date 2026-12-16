@@ -3,7 +3,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { ProductArt } from "@/components/product-art";
-import { priceLabel, type Product } from "@/data/catalog";
+import { priceLabel, priceNote, type Product } from "@/data/catalog";
 
 export type ProductActions = {
   favorites: string[];
@@ -79,7 +79,7 @@ export function ProductCard({
               {priceLabel(product.price, product.currency)}
             </p>
             <p className="mt-1 text-[10px] text-muted-foreground">
-              {product.price === null ? "" : "历史价格"}
+              {priceNote(product)}
             </p>
           </div>
           <Button

@@ -61,6 +61,9 @@ test("historical catalog requests source image URLs, searches and excludes unkno
   await expect(page.getByRole("status")).toHaveText("共 4 件商品");
   await page.getByRole("button", { name: "筛选", exact: true }).click();
   await page.getByLabel("最高预算（USD）").fill("500");
+  await expect(page.getByRole("status")).toHaveText("共 2 件商品");
+  await expect(page.getByText("历史价格 · 假设为 USD", {exact: true})).toHaveCount(2);
+  await page.getByLabel("最高预算（USD）").fill("100");
   await expect(page.getByRole("status")).toHaveText("共 0 件商品");
   await page
     .getByRole("button", { name: "清除筛选", exact: true })
@@ -155,17 +158,14 @@ test("assistant returns catalog matches and handles budget requests", async ({
     page.getByRole("button", { name: guitar.name, exact: false }),
   ).toBeVisible();
   await expect(
-    page.getByText("399.00（币种未标注）", { exact: true }),
+    page.getByText("$399.00", { exact: true }),
   ).toBeVisible();
   await page
     .getByRole("textbox", { name: "描述购物需求" })
     .fill("500 美元以内的吉他");
   await page.getByRole("button", { name: "发送消息" }).click();
-  await expect(
-    page.getByText("没有找到符合该预算的商品，试试调整预算或按品类浏览。", {
-      exact: false,
-    }),
-  ).toBeVisible();
+  await expect(page.getByText("$399.00", { exact: true })).toHaveCount(2);
+  await expect(page.getByText("历史价格 · 假设为 USD").first()).toBeVisible();
   await page
     .getByRole("textbox", { name: "描述购物需求" })
     .fill("20 元以内的吉他");

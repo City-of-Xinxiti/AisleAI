@@ -64,6 +64,69 @@ test("search maps parameters, displays API products and loads details", async ({
   await expect(page.getByRole("dialog").getByText(/来源：/)).toBeVisible();
 });
 
+test("catalog without currencies keeps rating filters and local favorites", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 780 });
+  await page.route("**/api/rank/v1/recommendations?**", (route) =>
+    route.fulfill({ json: { catalog_id: "example", price_currencies: [], items: [] } }),
+  );
+  await page.route("**/api/rank/v1/events", (route) =>
+    route.fulfill({ status: 409, json: {} }),
+  );
+  await page.route("**/api/rank/v1/products/search?**", (route) => {
+    const params = new URL(route.request().url()).searchParams;
+    expect(params.get("min_rating")).toBe("4");
+    expect(params.has("currency")).toBe(false);
+    expect(params.has("max_price")).toBe(false);
+    return route.fulfill({ json: {
+      catalog_id: "example", price_currencies: [], items: [{ ...product, currency: null }],
+    } });
+  });
+  await page.goto("/");
+  await page.getByLabel("搜索商品", { exact: true }).fill("耳机");
+  await expect(page.getByText("暂时无法按价格筛选")).toBeVisible();
+  await expect(page.getByLabel("预算币种")).toHaveCount(0);
+  await expect(page.locator('option[value="price_asc"]')).toHaveCount(0);
+  await page.getByLabel("最低评分").fill("4");
+  await page.getByRole("button", { name: "搜索", exact: true }).click();
+  await page.getByRole("button", { name: "收藏", exact: true }).first().click();
+  await expect(page.getByRole("button", { name: "已收藏" }).first()).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
+});
+
+test("catalog with a single currency uses it for the budget", async ({ page }) => {
+  await page.route("**/api/rank/v1/recommendations?**", (route) =>
+    route.fulfill({ json: { catalog_id: "example", price_currencies: ["JPY"], items: [] } }),
+  );
+  await page.route("**/api/rank/v1/products/search?**", (route) => {
+    const params = new URL(route.request().url()).searchParams;
+    expect(params.get("currency")).toBe("JPY");
+    expect(params.get("max_price")).toBe("5000");
+    return route.fulfill({ json: { catalog_id: "example", items: [{ ...product, currency: "JPY" }] } });
+  });
+  await page.goto("/");
+  await page.getByLabel("搜索商品", { exact: true }).fill("耳机");
+  await page.getByLabel("最高预算（JPY）").fill("5000");
+  await page.getByRole("button", { name: "搜索", exact: true }).click();
+  await expect(page.getByText(product.title, { exact: true })).toBeVisible();
+  await expect(page.getByText(/假设为/)).toHaveCount(0);
+});
+
+test("assumed USD is labeled on cards and details", async ({ page }) => {
+  const item = { ...product, currency_assumed: true };
+  await page.route("**/api/rank/v1/products/search?**", (route) =>
+    route.fulfill({ json: { catalog_id: "example", price_currencies: ["USD"], items: [item] } }),
+  );
+  await page.route("**/api/rank/v1/products/fixture%2F1**", (route) =>
+    route.fulfill({ json: { catalog_id: "example", item } }),
+  );
+  await page.goto("/");
+  await page.getByLabel("搜索商品", { exact: true }).fill("耳机");
+  await page.getByRole("button", { name: "搜索", exact: true }).click();
+  await expect(page.getByText("历史价格 · 假设为 USD")).toBeVisible();
+  await page.getByRole("button", { name: "查看详情", exact: true }).click();
+  await expect(page.getByRole("dialog")).toContainText("历史价格 · 假设为 USD");
+});
+
 test("API images retain views and choose card/detail sizes with fallback", async ({
   page,
 }) => {

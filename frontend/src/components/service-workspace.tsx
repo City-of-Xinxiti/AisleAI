@@ -32,7 +32,7 @@ import {
   type ApiProduct,
   type CatalogResult,
 } from "@/lib/api";
-import { priceLabel } from "@/data/catalog";
+import { priceLabel, priceNote } from "@/data/catalog";
 
 type ChatReply = {
   session_id: string;
@@ -82,7 +82,7 @@ function ProductInfo({ product }: { product: ApiProduct }) {
       </p>
       <p className="card-price">
         {priceLabel(product.price, product.currency)}
-        {product.price != null && <small>历史价格</small>}
+        {product.price != null && <small>{priceNote(product)}</small>}
       </p>
     </>
   );
@@ -151,7 +151,9 @@ export function ServiceWorkspace({
   const assigned = useRef(
     new WeakMap<ApiProduct, { id: string; position: number }>(),
   );
+  const [currencies, setCurrencies] = useState(["USD", "CNY", "EUR", "GBP"]);
   function bindList(data: CatalogResult) {
+    if (data.price_currencies) setCurrencies(data.price_currencies);
     const id = data.request_id;
     if (id)
       data.items.forEach((p, i) =>
@@ -169,8 +171,9 @@ export function ServiceWorkspace({
       { signal: controller.signal },
     )
       .then((data) => {
+        if (controller.signal.aborted) return;
         bindList(data);
-        if (!controller.signal.aborted) setFeatured(data.items);
+        setFeatured(data.items);
       })
       .catch(() => {});
     return () => controller.abort();
@@ -178,8 +181,10 @@ export function ServiceWorkspace({
   const [suggestError, setSuggestError] = useState("");
   const [query, setQuery] = useState("");
   const [budget, setBudget] = useState("");
-  const [currency, setCurrency] = useState("USD");
-  const [sort, setSort] = useState("relevance");
+  const [preferredCurrency, setCurrency] = useState("USD");
+  const currency = currencies.includes(preferredCurrency) ? preferredCurrency : currencies[0];
+  const [preferredSort, setSort] = useState("relevance");
+  const sort = !currency && preferredSort === "price_asc" ? "relevance" : preferredSort;
   const [minRating, setMinRating] = useState("");
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [expandedResult, setExpandedResult] = useState<CatalogResult | null>(
@@ -269,7 +274,7 @@ export function ServiceWorkspace({
             user_id: visitor,
           })
         : new URLSearchParams(submittedParams.current ?? undefined);
-    if (page === 1 && budget !== "") {
+    if (page === 1 && currency && budget !== "") {
       params.set("max_price", budget);
       params.set("currency", currency);
     }
@@ -322,8 +327,8 @@ export function ServiceWorkspace({
         `/v1/products/search?${params}`,
         { signal: controller.signal },
       );
-      bindList(response);
-      if (!controller.signal.aborted)
+      if (!controller.signal.aborted) {
+        bindList(response);
         setExpandedResult((previous) =>
           page === 1
             ? response
@@ -332,6 +337,7 @@ export function ServiceWorkspace({
                 items: [...(previous?.items ?? []), ...response.items],
               },
         );
+      }
     } catch (error) {
       if (!controller.signal.aborted) setExpandError(errorMessage(error));
     } finally {
@@ -436,7 +442,7 @@ export function ServiceWorkspace({
       return;
     }
     const exposure = exposures.current.get(product)!;
-    await track(product, exposure.position, "favorite", exposure.id);
+    void track(product, exposure.position, "favorite", exposure.id).catch(() => {});
     setFavorites((prev) => Array.from(new Set([...prev, id])));
     setSaved((prev) => [
       product,
@@ -527,26 +533,32 @@ export function ServiceWorkspace({
   const filters = (
     <div className="shop-filters">
       <SlidersHorizontal size={16} />
-      <Input
-        className="w-44"
-        aria-label={`最高预算（${currency}）`}
-        placeholder="最高预算"
-        type="number"
-        min="0"
-        step="0.01"
-        value={budget}
-        onChange={(event) => setBudget(event.target.value)}
-      />
-      <select
-        aria-label="预算币种"
-        className="rounded-lg border bg-white px-3"
-        value={currency}
-        onChange={(event) => setCurrency(event.target.value)}
-      >
-        {["USD", "CNY", "EUR", "GBP"].map((value) => (
-          <option key={value}>{value}</option>
-        ))}
-      </select>
+      {currency ? (
+        <>
+          <Input
+            className="w-44"
+            aria-label={`最高预算（${currency}）`}
+            placeholder="最高预算"
+            type="number"
+            min="0"
+            step="0.01"
+            value={budget}
+            onChange={(event) => setBudget(event.target.value)}
+          />
+          <select
+            aria-label="预算币种"
+            className="rounded-lg border bg-white px-3"
+            value={currency}
+            onChange={(event) => setCurrency(event.target.value)}
+          >
+            {currencies.map((value) => (
+              <option key={value}>{value}</option>
+            ))}
+          </select>
+        </>
+      ) : (
+        <span className="col-span-2 text-xs">暂时无法按价格筛选</span>
+      )}
       <Input
         aria-label="最低评分"
         placeholder="最低评分"
@@ -565,7 +577,7 @@ export function ServiceWorkspace({
         onChange={(event) => setSort(event.target.value)}
       >
         <option value="relevance">相关性优先</option>
-        <option value="price_asc">价格从低到高</option>
+        {currency && <option value="price_asc">价格从低到高</option>}
         <option value="rating_desc">平均评分优先</option>
       </select>
       {!landing && (

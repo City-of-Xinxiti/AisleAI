@@ -14,6 +14,7 @@ export type ApiProduct = {
   rating_number: number | null;
   price: number | null;
   currency: string | null;
+  currency_assumed?: boolean;
   images: ApiProductImage[];
   score: number | null;
   source: { dataset: string; record_id: string; url: string | null };
@@ -42,6 +43,7 @@ export function selectProductImage(
 }
 
 export type CatalogResult = {
+  price_currencies?: string[] | null;
   request_id?: string;
   suggestions?: string[];
   catalog_id: string;

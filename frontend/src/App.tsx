@@ -28,7 +28,7 @@ import { CatalogView } from "@/components/catalog-view";
 import { AssistantView } from "@/components/assistant-view";
 import { ServiceWorkspace } from "@/components/service-workspace";
 import { ProductArt } from "@/components/product-art";
-import { demoReply, priceLabel, products, type Product } from "@/data/catalog";
+import { demoReply, priceLabel, priceNote, products, type Product } from "@/data/catalog";
 
 type View = "discover" | "assistant" | "saved";
 const navigation = [
@@ -260,7 +260,8 @@ function App() {
                   >
                     <ProductArt product={product} className="h-28!" />
                     <span className="m-3 line-clamp-2">{product.name}</span>
-                    <strong className="m-3 block">{priceLabel(product.price, product.currency)}</strong>
+                    <strong className="mx-3 mt-3 block">{priceLabel(product.price, product.currency)}</strong>
+                    <small className="mx-3 mb-3 block">{priceNote(product)}</small>
                   </button>
                 ))}
               </div>
@@ -337,7 +338,7 @@ function App() {
                     {priceLabel(details.price, details.currency)}
                   </p>
                   <p className="mt-1 text-[10px] text-muted-foreground">
-                    {details.price === null ? "" : "历史价格"}
+                    {priceNote(details)}
                   </p>
                 </div>
                 <Badge variant="secondary">{details.category}</Badge>
@@ -442,7 +443,7 @@ function App() {
                   [
                     "价格",
                     ...selected.map((product) =>
-                      priceLabel(product.price, product.currency),
+                      [priceLabel(product.price, product.currency), priceNote(product)].filter(Boolean).join(" · "),
                     ),
                   ],
                   ["品类", ...selected.map((product) => product.category)],

@@ -1,4 +1,8 @@
-# 服务边界与目录契约 v0.5
+# 服务边界与目录契约 v0.6
+
+搜索与推荐响应中的 `price_currencies` 列出当前目录可用于筛选的币种，按字母排序去重。空列表表示该目录暂时无法按价格筛选或排序。字段缺失或为 null 时，客户端沿用原有币种选项。
+
+Amazon Reviews 2023 的 `meta_All_Beauty.jsonl`、`meta_Appliances.jsonl` 和 `meta_Musical_Instruments.jsonl` 中，有历史价格且缺少币种的记录按 USD 参与筛选和排序。此时商品返回 `currency="USD"` 和 `currency_assumed=true`，界面在价格旁标注假设。其他记录保留原币种，`currency_assumed` 默认为 false。
 
 共享模式下，搜索与推荐响应提供 `request_id`。客户端按原始列表顺序保存每张卡片的编号和位置。翻页和展开分组产生独立列表。反馈在 24 小时内关联访客、列表、位置、商品、来源、目录和策略，冲突返回 409。服务端从原列表提取相关性查询及策略，记录接收时间。影子搜索跳过列表写入。访客提交 purchase 返回 403。
 

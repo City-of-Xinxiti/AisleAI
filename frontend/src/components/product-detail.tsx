@@ -11,7 +11,7 @@ import {
 } from "lucide-react";
 import { DialogTitle } from "@/components/ui/dialog";
 import { type ApiProduct, errorMessage, selectProductImage } from "@/lib/api";
-import { priceLabel } from "@/data/catalog";
+import { priceLabel, priceNote } from "@/data/catalog";
 import "./product-detail.css";
 
 function Gallery({ product }: { product: ApiProduct }) {
@@ -216,7 +216,7 @@ export function ProductDetail({
                   ? priceLabel(product.price, product.currency)
                   : product.price.toFixed(2)}
               </strong>
-              <span>历史价格{!product.currency && " · 币种未标注"}</span>
+              <span>{priceNote(product)}</span>
             </>
           )}
         </div>
