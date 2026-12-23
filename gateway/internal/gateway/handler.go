@@ -21,6 +21,8 @@ type requestIDKey struct{}
 func NewHandler(config Config, logger *slog.Logger) http.Handler {
 	mux := http.NewServeMux()
 	limiter := &limits{}
+	stats := &metrics{}
+	mux.Handle("GET /metrics", stats)
 	transport := http.DefaultTransport.(*http.Transport).Clone()
 	transport.Proxy = nil // Service traffic uses explicitly configured upstreams.
 	transport.DialContext = (&net.Dialer{Timeout: 3 * time.Second, KeepAlive: 30 * time.Second}).DialContext
@@ -45,6 +47,7 @@ func NewHandler(config Config, logger *slog.Logger) http.Handler {
 	}))
 	register("/api/readyz", http.MethodGet, readiness(config, transport))
 	rank := proxy(config.RankURL, "/api/rank", config.Timeout, transport)
+	accountRoutes(mux, rank)
 	pilot := proxy(config.PilotURL, "/api/pilot", config.Timeout, transport)
 	chat := pilot
 	if config.PilotTimeout > 0 {
@@ -82,16 +85,22 @@ func NewHandler(config Config, logger *slog.Logger) http.Handler {
 			return
 		}
 		id := hex.EncodeToString(idBytes)
+		r.Header.Set("Traceparent", "00-"+id+"-"+id[:16]+"-01")
 		r = r.WithContext(context.WithValue(r.Context(), requestIDKey{}, id))
 		w.Header().Set("X-Gateway-Request-ID", id)
 		w.Header().Set("X-Request-ID", id)
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		recorder := &statusWriter{ResponseWriter: w, status: http.StatusOK}
 		started := time.Now()
-		if !strings.HasPrefix(r.URL.Path, "/api/rank/") || limiter.prepare(recorder, r, config.RankSecret) {
+		r, ok := accountContext(recorder, r, config, transport)
+		if !ok {
+			return
+		}
+		if !(strings.HasPrefix(r.URL.Path, "/api/rank/") || strings.HasPrefix(r.URL.Path, "/api/pilot/v1/")) || limiter.prepare(recorder, r, config.RankSecret) {
 			mux.ServeHTTP(recorder, r)
 		}
 		// No query strings, message bodies or credentials are logged.
+		stats.observe(r.URL.Path, recorder.status, time.Since(started))
 		logger.Info("request", "gateway_request_id", id, "upstream_request_id", w.Header().Get("X-Request-ID"),
 			"method", r.Method, "path", r.URL.Path, "status", recorder.status, "duration_ms", time.Since(started).Milliseconds())
 	})
@@ -106,6 +115,7 @@ func proxy(target *url.URL, prefix string, timeout time.Duration, transport http
 			pr.Out.URL.RawPath = strings.TrimPrefix(pr.In.URL.RawPath, prefix)
 			pr.SetXForwarded()
 			pr.Out.Header.Del("X-Rank-Shadow")
+			pr.Out.Header.Del("X-Aisle-Service")
 			pr.Out.Header.Set("X-Gateway-Request-ID", requestID(pr.In))
 			pr.Out.Header.Set("X-Request-ID", requestID(pr.In))
 		},

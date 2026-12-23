@@ -24,7 +24,7 @@ func mac(key, msg string) string {
 func signRank(r *http.Request, key, user string, body []byte) {
 	stamp := strconv.FormatInt(time.Now().Unix(), 10)
 	sum := sha256.Sum256(body)
-	payload := strings.Join([]string{r.Method, strings.TrimPrefix(r.URL.EscapedPath(), "/api/rank"), r.URL.RawQuery, user, stamp, r.Header.Get("X-Gateway-Request-ID"), r.Header.Get("X-Rank-Shadow"), hex.EncodeToString(sum[:])}, "\n")
+	payload := strings.Join([]string{r.Method, strings.TrimPrefix(strings.TrimPrefix(r.URL.EscapedPath(), "/api/rank"), "/api/pilot"), r.URL.RawQuery, user, stamp, r.Header.Get("X-Gateway-Request-ID"), r.Header.Get("X-Rank-Shadow"), hex.EncodeToString(sum[:])}, "\n")
 	r.Header.Set("X-Aisle-User", user)
 	r.Header.Set("X-Aisle-Time", stamp)
 	r.Header.Set("X-Aisle-Signature", mac(key, payload))
@@ -44,7 +44,7 @@ func (l *limits) allow(ip, user string) bool {
 		l.minute = minute
 		l.counts = make(map[string]int)
 	}
-	if l.counts[ip] >= 1200 || l.counts[user] >= 300 || len(l.counts) >= 50000 {
+	if (strings.HasPrefix(user, "auth:") && l.counts[user] >= 15) || l.counts[ip] >= 1200 || l.counts[user] >= 300 || len(l.counts) >= 50000 {
 		return false
 	}
 	l.counts[ip]++
@@ -59,8 +59,9 @@ func (l *limits) prepare(w http.ResponseWriter, r *http.Request, key string) boo
 	if key == "" {
 		return true
 	}
-	user := ""
-	if c, err := r.Cookie("aisle_session"); err == nil {
+	r.Header.Del("X-Aisle-Visitor")
+	user, _ := r.Context().Value(accountKey{}).(string)
+	if c, err := r.Cookie("aisle_session"); err == nil && user == "" {
 		p := strings.Split(c.Value, ".")
 		if len(p) == 3 && hmac.Equal([]byte(p[2]), []byte(mac(key, "visitor:"+p[0]+"."+p[1]))) {
 			if expiry, err := strconv.ParseInt(p[1], 10, 64); err == nil && expiry > time.Now().Unix() {
@@ -79,7 +80,11 @@ func (l *limits) prepare(w http.ResponseWriter, r *http.Request, key string) boo
 		http.SetCookie(w, &http.Cookie{Name: "aisle_session", Value: value + "." + mac(key, "visitor:"+value), Path: "/", HttpOnly: true, Secure: r.TLS != nil, SameSite: http.SameSiteLaxMode, MaxAge: 2592000})
 	}
 	ip, _, _ := net.SplitHostPort(r.RemoteAddr)
-	if !l.allow(ip, user) {
+	bucket := user
+	if r.Method == "POST" && strings.HasPrefix(r.URL.Path, "/api/rank/v1/auth/") {
+		bucket = "auth:" + ip
+	}
+	if !l.allow(ip, bucket) {
 		writeError(w, r, 429, "busy", "Try again shortly")
 		return false
 	}

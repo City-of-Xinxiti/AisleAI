@@ -1,0 +1,13 @@
+groups:
+  - name: shopping
+    rules:
+      - alert: GatewayErrorRatio
+        expr: rate(gateway_errors_total[5m]) / rate(gateway_requests_total[5m]) > 0.01
+        for: 5m
+      - alert: PilotTimeout
+        expr: increase(pilot_events_total{kind="timeout"}[5m]) > 0
+      - alert: PilotEvidence
+        expr: increase(pilot_events_total{kind=~"verification_error|missing_citation"}[5m]) > 0
+      - alert: ShoppingServiceUnavailable
+        expr: up{job=~"gateway|pilot"} == 0
+        for: 1m

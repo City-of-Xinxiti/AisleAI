@@ -1,0 +1,34 @@
+name: aisleai
+services:
+  rank:
+    build: ./AisleRank
+    image: ${AISLE_RANK_IMAGE:-aislerank:local}
+    environment:
+      RANK_CATALOG_PATHS: '["/catalog/meta_Appliances.jsonl","/catalog/meta_Musical_Instruments.jsonl","/catalog/meta_All_Beauty.jsonl"]'
+      RANK_METRICS_ENABLED: "true"
+    volumes:
+      - ./data/processed/search_sample:/catalog:ro
+      - feedback:/state
+  pilot:
+    build: ./AislePilot
+    image: ${AISLE_PILOT_IMAGE:-aislepilot:local}
+    environment:
+      PILOT_RANK_BASE_URL: http://rank:8001
+      PILOT_OLLAMA_BASE_URL: ${PILOT_OLLAMA_BASE_URL:-http://host.docker.internal:11434}
+      PILOT_METRICS_ENABLED: "true"
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    volumes: ["sessions:/srv/pilot/data/processed"]
+    depends_on:
+      rank: {condition: service_healthy}
+  gateway:
+    build: ./gateway
+    image: ${AISLE_GATEWAY_IMAGE:-aislegateway:local}
+    environment:
+      GATEWAY_RANK_URL: http://rank:8001
+      GATEWAY_PILOT_URL: http://pilot:8002
+    ports: ["127.0.0.1:8090:8090"]
+    depends_on:
+      pilot: {condition: service_healthy}
+volumes:
+  feedback:
+  sessions:

@@ -1,0 +1,118 @@
+.commerce {
+  color: #16382e;
+  line-height: 1.65;
+  font-size: 14px;
+}
+.console {
+  max-width: 1260px;
+  margin: auto;
+  padding: clamp(18px, 4vw, 58px);
+  background: #f6f8f5;
+  min-height: 100vh;
+}
+.console header,
+.commerce form {
+  display: flex;
+  align-items: end;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+.console header {
+  justify-content: space-between;
+  align-items: center;
+}
+.commerce h1 {
+  font-size: 32px;
+  font-weight: 650;
+  margin: 24px 0;
+}
+.commerce h2 {
+  font-size: 20px;
+  font-weight: 600;
+  margin-bottom: 14px;
+}
+.commerce section {
+  background: white;
+  border: 1px solid #dce6df;
+  border-radius: 18px;
+  padding: 22px;
+  margin-bottom: 20px;
+}
+.commerce article {
+  padding: 14px 0;
+  border-top: 1px solid #e7eee9;
+}
+.commerce button,
+.commerce a,
+.commerce summary {
+  cursor: pointer;
+  font-weight: 550;
+  color: #12674e;
+}
+.commerce button {
+  padding: 7px 14px;
+  border: 1px solid #ceded6;
+  border-radius: 9px;
+  margin: 4px 4px 4px 0;
+}
+.commerce .primary,
+.ad-badge {
+  background: #12674e;
+  color: white;
+}
+.ad-badge {
+  display: inline-block;
+  padding: 1px 6px;
+  font-size: 12px;
+  border-radius: 5px;
+  margin-right: 6px;
+}
+.commerce input:not([type="checkbox"]) {
+  display: block;
+  background: #f8faf9;
+  border: 1px solid #d3ddd7;
+  border-radius: 8px;
+  padding: 8px;
+  width: 100%;
+  min-width: 0;
+}
+.commerce label {
+  max-width: 100%;
+}
+.commerce form {
+  margin: 14px 0;
+}
+.commerce.account-panel,
+.account-panel form {
+  display: grid;
+  gap: 10px;
+}
+.commerce .remove,
+.commerce [role="alert"] {
+  color: #a63729;
+}
+.console [role="alert"] {
+  position: sticky;
+  top: 0;
+  background: #fff3e9;
+  padding: 12px;
+}
+.report {
+  overflow: auto;
+  max-height: 500px;
+  margin-top: 12px;
+}
+.report table {
+  white-space: nowrap;
+}
+.report th,
+.report td {
+  padding: 9px 12px;
+  text-align: right;
+  border-bottom: 1px solid #e9eeea;
+}
+.report th {
+  position: sticky;
+  top: 0;
+  background: #ecf4ef;
+}

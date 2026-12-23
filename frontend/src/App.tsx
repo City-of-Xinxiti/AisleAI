@@ -26,6 +26,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Separator } from "@/components/ui/separator";
 import { CatalogView } from "@/components/catalog-view";
 import { AssistantView } from "@/components/assistant-view";
+import {AccountGate} from "@/components/commerce";
 import { ServiceWorkspace } from "@/components/service-workspace";
 import { ProductArt } from "@/components/product-art";
 import { demoReply, priceLabel, priceNote, products, type Product } from "@/data/catalog";
@@ -106,7 +107,7 @@ function App() {
   };
   const selected = products.filter((product) => compared.includes(product.id));
 
-  if (!demoMode) return <ServiceWorkspace view={view} navigate={navigate} draft={prompt} setDraft={setPrompt} />;
+  if (!demoMode) return <AccountGate>{user=><ServiceWorkspace user={user} view={view} navigate={navigate} draft={prompt} setDraft={setPrompt} />}</AccountGate>;
 
   return (
     <div className="min-h-svh bg-[#fafbf9]">

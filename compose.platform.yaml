@@ -1,0 +1,59 @@
+services:
+  rank:
+    environment:
+      RANK_POSTGRES_DSN: &dsn postgresql://rank:${RANK_DB_PASSWORD:?set RANK_DB_PASSWORD}@postgres/rank
+      RANK_GATEWAY_SECRET: &gateway ${AISLE_GATEWAY_SECRET:?set AISLE_GATEWAY_SECRET}
+      RANK_ACCOUNT_SECRET: ${AISLE_ACCOUNT_SECRET:-}
+      RANK_AD_MODE: ${AISLE_AD_MODE:-off}
+      RANK_PILOT_SECRET: &service ${AISLE_PILOT_SECRET:?set AISLE_PILOT_SECRET}
+      RANK_REDIS_URL: redis://redis:6379
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+      redis: {condition: service_started}
+  gateway:
+    environment:
+      GATEWAY_RANK_SECRET: *gateway
+  pilot:
+    environment:
+      PILOT_COMMERCE_METRICS: "true"
+      PILOT_DATABASE_PATH: *dsn
+      PILOT_GATEWAY_SECRET: *gateway
+      PILOT_SERVICE_SECRET: *service
+  postgres:
+    extends: {file: AisleRank/deploy/compose.yaml, service: postgres}
+    volumes: ["database:/var/lib/postgresql/data"]
+  redis:
+    extends: {file: AisleRank/deploy/compose.yaml, service: redis}
+  kafka:
+    extends: {file: AisleRank/deploy/compose.yaml, service: kafka}
+  migrate:
+    image: ${AISLE_RANK_IMAGE:-aislerank:local}
+    command: ["python","-m","aislerank.data.worker","upgrade"]
+    environment: {RANK_POSTGRES_DSN: *dsn}
+    healthcheck: {disable: true}
+    depends_on:
+      postgres: {condition: service_healthy}
+  retention:
+    image: ${AISLE_RANK_IMAGE:-aislerank:local}
+    profiles: [retention]
+    environment: {RANK_POSTGRES_DSN: *dsn}
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+    healthcheck: {disable: true}
+    command: ["sh", "-ec", "while true; do python -m aislerank.commerce.retention --apply; sleep 86400; done"]
+    restart: on-failure
+  outbox:
+    extends: {file: AisleRank/deploy/compose.yaml, service: outbox}
+    image: ${AISLE_RANK_IMAGE:-aislerank:local}
+    healthcheck: {disable: true}
+  prometheus:
+    extends: {file: AisleRank/deploy/compose.yaml, service: prometheus}
+    volumes:
+      - ./deploy/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./deploy/services-alerts.yml:/etc/prometheus/services.yml:ro
+  grafana:
+    extends: {file: AisleRank/deploy/compose.yaml, service: grafana}
+    volumes:
+      - ./deploy/services.json:/var/lib/grafana/dashboards/services.json:ro
+volumes:
+  database:

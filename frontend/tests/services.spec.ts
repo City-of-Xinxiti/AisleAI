@@ -398,6 +398,11 @@ test("suggested search replaces an empty query and retains filters", async ({pag
 test("chat streams messages, cards and a recoverable error in the same session", async ({ page }) => {
   const requests: { message: string; session_id?: string }[] = [];
   const visitors = new Set<string>();
+  const events: Record<string, unknown>[] = [];
+  await page.route("**/api/rank/v1/events", async (route) => {
+    events.push(route.request().postDataJSON());
+    await route.fulfill({json: {recorded:true}});
+  });
   await page.route("**/api/pilot/v1/chat", async (route) => {
     const request = route.request();
     requests.push(request.postDataJSON());
@@ -409,7 +414,7 @@ test("chat streams messages, cards and a recoverable error in the same session",
           ["delta", { text: "适合" }],
           ["delta", { text: "近距离收音。" }],
           ["products", { items: [product] }],
-          ["done", { session_id: "sse-1", warnings: [] }],
+          ["done", { session_id: "sse-1", trace_id: "trace-1", request_id: "list-1", warnings: [] }],
         ]
       : [["error", { message: "请求超时，请重试。" }]];
     await route.fulfill({
@@ -428,6 +433,7 @@ test("chat streams messages, cards and a recoverable error in the same session",
   await send("找麦克风");
   await expect(page.getByText("适合近距离收音。", { exact: true })).toBeVisible();
   await expect(page.getByText(product.title, { exact: true }).first()).toBeVisible();
+  await expect.poll(() => events.some((e) => e.kind === "impression" && e.request_id === "list-1" && e.session_id === "sse-1" && e.trace_id === "trace-1" && e.position === 1)).toBeTruthy();
   await send("第一款怎么样");
   await expect(page.getByRole("alert")).toContainText("请求超时，请重试。");
   expect(requests[1].session_id).toBe("sse-1");

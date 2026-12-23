@@ -68,3 +68,11 @@ v0.3 保留描述、特征、平均分和评价数，增加过滤与分组分页
 同一次列表展示的曝光、点击和收藏共享 request_id。position 从 1 开始，kind 可选 impression、click 或 favorite。首次记录返回 `{"recorded":true}`，相同 event_id 重放返回 false。卡片可见面积达到 50% 时记录曝光。近期点击和收藏参与推荐。
 
 响应包含 X-Request-ID 和 X-Rank-Release，推荐响应还包含 X-Rank-Variant。网关关联 X-Gateway-Request-ID。日志记录方法、路径、状态、耗时与请求编号。
+
+## 访客、会话及展示顺序扩展
+
+共享模式使用独立的网关密钥与 Pilot 服务密钥。Pilot v1 接口采用相同的签名字段顺序，路径去除 /api/pilot 前缀。签名访客决定会话和偏好归属。Pilot 调用 Rank 带 X-Aisle-Service 值 pilot 和签名访客。浏览器通过网关访问公开路由。
+
+Pilot 内部 POST /v1/pilot/lists 向 Rank 传入 session_id、catalog 和有序 cards。每张卡片按商品 ID、来源文件、来源记录号排列。Rank 核对商品及目录，返回 request_id。JSON 聊天响应和 SSE done 事件增加可选 request_id，表示最终展示列表。trace_id 用于关联本轮对话。
+
+POST /v1/events 增加可选 session_id、trace_id、assignments。共享模式从原列表恢复分配与追踪信息，按 event_id 去重，位置从 1 开始。列表登记为分配，impression 记录实际曝光。聊天页面在卡片可见比例达到 50% 时发送曝光，详情点击、收藏和加购按操作发送。删除会话与清空偏好分别执行。

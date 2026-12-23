@@ -110,3 +110,28 @@ func TestPolicyControlsCandidateAndRejectsSnapshotDrift(t *testing.T) {
 	check("v5.different", "base")
 	check("", "base")
 }
+
+func TestPilotVisitorAndStream(t *testing.T) {
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if len(r.Header.Get("X-Aisle-User")) != 32 || r.Header.Get("X-Aisle-Visitor") != "" || r.Header.Get("X-Aisle-Service") != "" || r.Header.Get("X-Aisle-Signature") == "" || r.Header.Get("Traceparent") == "" {
+			t.Error("missing pilot context")
+		}
+		w.Header().Set("Content-Type", "text/event-stream")
+		io.WriteString(w, "event: status\ndata: {}\n\n")
+		w.(http.Flusher).Flush()
+		io.WriteString(w, "event: done\ndata: {}\n\n")
+	}))
+	defer upstream.Close()
+	u, _ := url.Parse(upstream.URL)
+	handler := NewHandler(Config{RankSecret: strings.Repeat("s", 32), PilotURL: u, RankURL: u, Timeout: time.Second}, slog.Default())
+	for _, size := range []int{2, 17000} {
+		req := httptest.NewRequest("POST", "/api/pilot/v1/chat/stream", strings.NewReader(strings.Repeat("x", size)))
+		req.Header.Set("X-Aisle-Visitor", "client")
+		req.Header.Set("X-Aisle-Service", "pilot")
+		w := httptest.NewRecorder()
+		handler.ServeHTTP(w, req)
+		if size > 16384 && w.Code != 413 || size == 2 && (!w.Flushed || !strings.Contains(w.Body.String(), "event: done")) {
+			t.Fatal(w.Code, w.Body.String())
+		}
+	}
+}

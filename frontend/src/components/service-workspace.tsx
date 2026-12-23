@@ -14,6 +14,7 @@ import {
   X,
 } from "lucide-react";
 import "./store.css";
+import {AccountMenu,type Account} from "./commerce";
 import { ProductDetail } from "./product-detail";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -35,11 +36,17 @@ import {
 import { priceLabel, priceNote } from "@/data/catalog";
 
 type ChatReply = {
+  request_id?: string;
+  trace_id?: string;
   session_id: string;
   reply: string;
   products: ApiProduct[];
   warnings: string[];
 };
+
+function changeShelf(kind:string,item:string,add:boolean){
+  return api("rank","/v1/users/shelf",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({kind,item,add})})
+}
 
 function sendProductEvent(event: Record<string, unknown>) {
   return api("rank", "/v1/events", {
@@ -72,7 +79,7 @@ function ProductInfo({ product }: { product: ApiProduct }) {
         <ShoppingBag className="missing-photo" size={42} strokeWidth={1.2} />
       </div>
       <p className="card-title" title={product.title}>
-        {product.title}
+        {product.ad_id&&<span className="ad-badge">广告</span>}{product.title}
       </p>
       <p className="card-rating">
         <Star size={14} fill="currentColor" />
@@ -89,11 +96,13 @@ function ProductInfo({ product }: { product: ApiProduct }) {
 }
 
 export function ServiceWorkspace({
+  user,
   view,
   navigate,
   draft,
   setDraft,
 }: {
+  user:Account;
   view: string;
   navigate: (next: "discover" | "saved" | "assistant") => void;
   draft: string;
@@ -107,6 +116,7 @@ export function ServiceWorkspace({
   const [suggestions, setSuggestions] = useState<ApiProduct[]>([]);
   const [suggesting, setSuggesting] = useState(false);
   const [favorites, setFavorites] = useState<string[]>(() => {
+    if(user.id)return user.favorites??[];
     try {
       const saved: unknown = JSON.parse(
         localStorage.getItem("aisle-liked") ?? "[]",
@@ -119,8 +129,8 @@ export function ServiceWorkspace({
     }
   });
   useEffect(() => {
-    localStorage.setItem("aisle-liked", JSON.stringify(favorites));
-  }, [favorites]);
+    if(!user.id)localStorage.setItem("aisle-liked", JSON.stringify(favorites));
+  }, [favorites,user.id]);
   const [saved, setSaved] = useState<ApiProduct[]>([]);
   const [savedError, setSavedError] = useState(false);
   useEffect(() => {
@@ -149,7 +159,7 @@ export function ServiceWorkspace({
     return () => controller.abort();
   }, [view, favorites, saved]);
   const assigned = useRef(
-    new WeakMap<ApiProduct, { id: string; position: number }>(),
+    new WeakMap<ApiProduct, { id: string; position: number; session?: string; trace?: string }>(),
   );
   const [currencies, setCurrencies] = useState(["USD", "CNY", "EUR", "GBP"]);
   function bindList(data: CatalogResult) {
@@ -200,6 +210,7 @@ export function ServiceWorkspace({
     item: ApiProduct;
   } | null>(null);
   const [detailError, setDetailError] = useState("");
+  const [cart, setCart] = useState<string[]>(user.cart??[]);
   const [detailOpen, setDetailOpen] = useState(false);
   const searchController = useRef<AbortController | null>(null);
   const detailController = useRef<AbortController | null>(null);
@@ -358,6 +369,10 @@ export function ServiceWorkspace({
       body: JSON.stringify({ message: text, session_id: sessionId }),
       signal,
     }, progress);
+    const listId = reply.request_id ?? requestId;
+    reply.products.forEach((product, index) => assigned.current.set(product, {
+      id: listId, position: index + 1, session: reply.session_id, trace: reply.trace_id,
+    }));
     return { content: reply.reply, items: reply.products, sessionId: reply.session_id };
   }
 
@@ -402,6 +417,8 @@ export function ServiceWorkspace({
           search_query:
             submittedParams.current?.get("q")?.slice(0, 512) ?? undefined,
         }),
+      session_id: assigned.current.get(product)?.session,
+      trace_id: assigned.current.get(product)?.trace,
       request_id: assigned.current.get(product)?.id ?? requestId,
       position: assigned.current.get(product)?.position ?? position,
       kind,
@@ -436,6 +453,7 @@ export function ServiceWorkspace({
   const seenCards = useRef(new WeakSet<ApiProduct>());
   async function toggleFavorite(product: ApiProduct) {
     const id = product.product_id;
+    if(user.id)await changeShelf("favorites",id,!favorites.includes(id));
     if (favorites.includes(id)) {
       setFavorites((prev) => prev.filter((key) => key !== id));
       setSaved((prev) => prev.filter((item) => item.product_id !== id));
@@ -651,6 +669,7 @@ export function ServiceWorkspace({
             </button>
           </nav>
           <div className="store-links">
+            <AccountMenu user={user}/>
             <button
               onClick={() => navigate("saved")}
               aria-current={view === "saved" ? "page" : undefined}
@@ -917,7 +936,7 @@ export function ServiceWorkspace({
         </section>
         <AssistantView
           active={view === "assistant"}
-          storageKey="aisle-chats"
+          storageKey={user.id?"aisle-chats-"+user.id:"aisle-chats"}
           preferences={<ShoppingPreferences visitor={visitor} />}
           deleteSession={(sid) => api("pilot", "/v1/sessions/" + encodeURIComponent(sid), {
             method: "DELETE", headers: { "X-Aisle-Visitor": visitor },
@@ -965,11 +984,31 @@ export function ServiceWorkspace({
             <X size={19} />
           </DialogClose>
           {detail ? (
+            <>
             <ProductDetail
               product={detail.item}
               saved={favorites.includes(detail.card.product_id)}
               onFavorite={() => toggleFavorite(detail.card)}
             />
+            <Button
+              variant="outline"
+              aria-pressed={cart.includes(recordKey(detail.card))}
+              onClick={async () => {
+                const card = detail.card;
+                const key = recordKey(card);
+                if(user.id){try{await changeShelf("cart",key,!cart.includes(key))}catch(err){setDetailError(errorMessage(err));return}}
+                if (cart.includes(key)) {
+                  setCart(cart.filter((item) => item !== key));
+                  return;
+                }
+                setCart([...cart, key]);
+                const shown = exposures.current.get(card);
+                if (shown) void track(card, shown.position, "cart", shown.id).catch(() => {});
+              }}
+            >
+              {cart.includes(recordKey(detail.card)) ? "移出购物车" : "加入购物车"}
+            </Button>
+            </>
           ) : (
             <div className="detail-status">
               <DialogTitle>商品详情</DialogTitle>

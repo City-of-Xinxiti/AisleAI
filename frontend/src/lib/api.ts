@@ -6,6 +6,8 @@ export type ApiProductImage = {
 };
 
 export type ApiProduct = {
+  ad_id?:string|null;
+  campaign_id?:string|null;
   product_id: string;
   title: string;
   description: string[];
@@ -111,8 +113,15 @@ export async function api<T>(
   options.signal?.addEventListener("abort", abort);
   if (options.signal?.aborted) controller.abort();
   try {
+    const headers=new Headers(options.headers)
+    if(options.method && options.method!=="GET"){
+      headers.set("X-Aisle-App","web")
+      const csrf=document.cookie.match(/(?:^|; *)aisle_csrf=([^;]+)/)?.[1]
+      if(csrf)headers.set("X-Aisle-CSRF",csrf)
+    }
     const response = await fetch(`${bases[service]}${path}`, {
       ...options,
+      headers,
       signal: controller.signal,
     });
     if (progress && response.ok && response.headers.get("content-type")?.includes("text/event-stream")) {
@@ -129,7 +138,7 @@ export async function api<T>(
         503: "暂时无法加载，请稍后重试。",
       };
       throw new Error(
-        response.status === 422 && body?.error?.code === "http_error"
+        [401,403,409,422].includes(response.status) && body?.error?.code === "http_error"
           ? body.error.message
           : (messages[response.status] ?? "暂时无法加载，请稍后重试。"),
       );

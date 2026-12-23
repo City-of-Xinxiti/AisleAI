@@ -1,6 +1,7 @@
 /data/raw/
 /data/processed/
 *.part
+/.coverage
 /.tools/
 /.venv/
 __pycache__/
