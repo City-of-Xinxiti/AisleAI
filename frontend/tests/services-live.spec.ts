@@ -162,10 +162,12 @@ test("live Pilot streams shopping advice in the existing conversation", async ({
     expect(done.name).toBe("done");
     expect(done.data.trace_id).toBe(chat.headers()["x-request-id"]);
     const products = frames.find((frame) => frame.name === "products")!.data.items;
+    const deltas = frames.filter((frame) => frame.name === "delta");
+    expect(deltas.map((frame) => frame.data.text).join("")).toBe(done.data.reply);
     if (!sessionId) {
       expect(products).toHaveLength(0);
       expect(done.data.reply.match(/[?？]/g)).toHaveLength(1);
-      expect(frames.filter((frame) => frame.name === "delta").length).toBeGreaterThan(1);
+      expect(deltas.length).toBeGreaterThan(1);
     } else {
       expect(done.data.session_id).toBe(sessionId);
       expect(products.length).toBeGreaterThan(0);

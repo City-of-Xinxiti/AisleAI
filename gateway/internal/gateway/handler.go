@@ -27,6 +27,8 @@ func NewHandler(config Config, logger *slog.Logger) http.Handler {
 	transport.Proxy = nil // Service traffic uses explicitly configured upstreams.
 	transport.DialContext = (&net.Dialer{Timeout: 3 * time.Second, KeepAlive: 30 * time.Second}).DialContext
 	transport.ResponseHeaderTimeout = config.Timeout
+	transport.MaxIdleConnsPerHost = 100
+	transport.MaxIdleConns = 300
 
 	register := func(path, method string, handler http.Handler) {
 		mux.Handle(path, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
