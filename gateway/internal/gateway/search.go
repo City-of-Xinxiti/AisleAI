@@ -65,6 +65,7 @@ func (t candidateTransport) RoundTrip(req *http.Request) (*http.Response, error)
 	fallback.URL.Scheme = t.cfg.RankURL.Scheme
 	fallback.URL.Host = t.cfg.RankURL.Host
 	fallback.Host = t.cfg.RankURL.Host
+	route(fallback, t.cfg, "fallback")
 	return t.RoundTripper.RoundTrip(fallback)
 }
 
@@ -96,6 +97,7 @@ func searchTraffic(c Config, base http.Handler, transport http.RoundTripper, log
 				return
 			}
 		}
+		route(r, c, "base")
 		if strings.Contains(r.URL.Query().Get("page_strategy"), "-indexed-lexical-") {
 			base.ServeHTTP(w, r)
 			return
@@ -105,12 +107,18 @@ func searchTraffic(c Config, base http.Handler, transport http.RoundTripper, log
 			sum := sha256.Sum256([]byte("search-v1:" + user))
 			bucket := int(binary.BigEndian.Uint32(sum[:4]) % 100)
 			canary, snapshot := allocation(c)
-			if bucket < canary {
+			_, group, active := choose(c.Experiments, "search", user, experimentTime(r))
+			chosen := bucket < canary
+			if active {
+				chosen = group == "candidate" && (c.RolloutFile == "" || chosen)
+			}
+			if chosen {
+				route(r, c, "candidate")
 				r = r.WithContext(context.WithValue(r.Context(), snapshotKey{}, snapshot))
 				candidate.ServeHTTP(w, r)
 				return
 			}
-			if bucket < canary+c.Shadow {
+			if c.Shadow > 0 && ((active && bucket < c.Shadow) || (!active && bucket < canary+c.Shadow)) {
 				select {
 				case shadow <- struct{}{}:
 					url := strings.TrimSuffix(c.CandidateURL.String(), "/")

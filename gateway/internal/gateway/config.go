@@ -10,6 +10,7 @@ import (
 )
 
 type Config struct {
+	Experiments  []experiment
 	RolloutFile  string
 	RankSecret   string
 	CandidateURL *url.URL
@@ -43,6 +44,13 @@ func LoadConfig() (Config, error) {
 		return Config{}, fmt.Errorf("GATEWAY_ADDR must be host:port")
 	}
 	var err error
+	config.Experiments, err = experiments(os.Getenv("GATEWAY_EXPERIMENTS"))
+	if err != nil {
+		return Config{}, err
+	}
+	if len(config.Experiments) > 0 && config.RankSecret == "" {
+		return Config{}, fmt.Errorf("experiments require a shared secret")
+	}
 	config.RankURL, err = upstreamURL(get("GATEWAY_RANK_URL", "http://127.0.0.1:8001"))
 	if err != nil {
 		return Config{}, fmt.Errorf("GATEWAY_RANK_URL: %w", err)

@@ -60,6 +60,7 @@ func NewHandler(config Config, logger *slog.Logger) http.Handler {
 	register("/api/rank/v1/products/suggestions", http.MethodGet, rank)
 	register("/api/rank/v1/products/{product_id}", http.MethodGet, rank)
 	register("/api/rank/v1/recommendations", http.MethodGet, rank)
+	register("/api/rank/v1/client-errors", http.MethodPost, rank)
 	register("/api/rank/v1/events", http.MethodPost, rank)
 	register("/api/pilot/healthz", http.MethodGet, pilot)
 	register("/api/pilot/v1/chat", http.MethodPost, chat)

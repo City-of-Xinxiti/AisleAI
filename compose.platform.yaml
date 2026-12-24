@@ -1,20 +1,48 @@
 services:
   rank:
+    build:
+      context: ./AisleRank
+      args:
+        RANK_TORCH: ${AISLE_RANK_TORCH:-0}
     environment:
+      RANK_ENGINE: ${AISLE_ENGINE:-hybrid}
+      RANK_INDEX_PATH: ${AISLE_INDEX_PATH:-}
+      RANK_REPLICA_ROOT: ${AISLE_REPLICA_ROOT:-}
+      RANK_REPLICA_NUMBER: ${AISLE_REPLICA_NUMBER:-0}
       RANK_POSTGRES_DSN: &dsn postgresql://rank:${RANK_DB_PASSWORD:?set RANK_DB_PASSWORD}@postgres/rank
       RANK_GATEWAY_SECRET: &gateway ${AISLE_GATEWAY_SECRET:?set AISLE_GATEWAY_SECRET}
       RANK_ACCOUNT_SECRET: ${AISLE_ACCOUNT_SECRET:-}
       RANK_AD_MODE: ${AISLE_AD_MODE:-off}
       RANK_PILOT_SECRET: &service ${AISLE_PILOT_SECRET:?set AISLE_PILOT_SECRET}
       RANK_REDIS_URL: redis://redis:6379
+      RANK_AD_PRICING: ${AISLE_AD_PRICING:-legacy}
+      RANK_RESERVE_ECPM: ${AISLE_RESERVE_ECPM:-1}
+      RANK_AD_HOLDOUT: ${AISLE_AD_HOLDOUT:-0}
+      RANK_RECOMMENDATION_SHADOW: ${AISLE_RECOMMENDATION_SHADOW:-false}
+      RANK_REALTIME_PROFILE: ${AISLE_REALTIME_PROFILE:-false}
+      RANK_FEAST_URL: ${AISLE_FEAST_URL:-}
+      RANK_EXPLORE: ${AISLE_EXPLORE:-off}
+      RANK_MULTITASK_PATH: ${AISLE_MULTITASK_PATH:-}
+      RANK_GENERATIVE_PATH: ${AISLE_GENERATIVE_PATH:-}
+      RANK_EXPERIMENTS: &experiments ${AISLE_EXPERIMENTS:-[]}
+      RANK_GRAPH_REC_PATH: ${AISLE_GRAPH_REC_PATH:-}
+      RANK_MATCHING_MODES: ${AISLE_MATCHING_MODES:-["splade","colbert"]}
+      RANK_MATCHING_ROOT: ${AISLE_MATCHING_ROOT:-}
+      RANK_DWELL_WEIGHT: ${AISLE_DWELL_WEIGHT:-0}
+      RANK_REVENUE_WEIGHT: ${AISLE_REVENUE_WEIGHT:-0}
+      RANK_QUERY_RULES: ${AISLE_QUERY_RULES:-}
+    volumes: ["./data/processed/stage5:/stage5:ro", "./data/processed/stage6:/stage6:ro"]
     depends_on:
       migrate: {condition: service_completed_successfully}
       redis: {condition: service_started}
   gateway:
     environment:
+      GATEWAY_EXPERIMENTS: *experiments
+      GATEWAY_RANK_CANDIDATE: ${AISLE_RANK_CANDIDATE:-}
       GATEWAY_RANK_SECRET: *gateway
   pilot:
     environment:
+      PILOT_TOOL_QUOTA_PER_MINUTE: ${AISLE_TOOL_QUOTA_PER_MINUTE:-30}
       PILOT_COMMERCE_METRICS: "true"
       PILOT_DATABASE_PATH: *dsn
       PILOT_GATEWAY_SECRET: *gateway

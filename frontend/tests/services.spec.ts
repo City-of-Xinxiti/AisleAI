@@ -439,3 +439,44 @@ test("chat streams messages, cards and a recoverable error in the same session",
   expect(requests[1].session_id).toBe("sse-1");
   expect([...visitors]).toEqual([expect.stringMatching(/^[\da-f-]{36}$/i)]);
 });
+
+test("detail dwell counts visible time and reports once", async ({ page }) => {
+  const views: Record<string,unknown>[]=[];
+  await page.route("**/api/rank/v1/events", async route => {
+    const data=route.request().postDataJSON();
+    if(data.kind==="view")views.push(data);
+    await route.fulfill({json:{recorded:true}});
+  });
+  await page.route("**/api/rank/v1/products/search?**", r => r.fulfill({json:{catalog_id:"v",request_id:"list-dwell",items:[product]}}));
+  await page.route("**/api/rank/v1/products/fixture%2F1**", r => r.fulfill({json:{catalog_id:"v",item:product,warnings:[]}}));
+  await page.goto("/");
+  await page.getByLabel("搜索商品",{exact:true}).fill("耳机");
+  await page.getByRole("button",{name:"搜索",exact:true}).click();
+  await page.getByRole("button",{name:"查看详情",exact:true}).click();
+  await expect(page.getByRole("dialog")).toContainText(product.title);
+  await page.evaluate(()=>{
+    Object.defineProperty(document,"hidden",{configurable:true,value:true});
+    document.dispatchEvent(new Event("visibilitychange"));
+    Object.defineProperty(document,"hidden",{configurable:true,value:false});
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  await page.keyboard.press("Escape");
+  await expect.poll(()=>views.length).toBe(1);
+  expect(views[0]).toMatchObject({request_id:"list-dwell",position:1,product_id:product.product_id});
+  expect(Number(views[0].dwell_ms)).toBeGreaterThan(0);
+});
+
+test("error reports omit content and collapse repeated errors",async({page})=>{
+  const reports:Record<string,unknown>[]=[];
+  await page.route("**/api/rank/v1/client-errors",async r=>{
+    reports.push(r.request().postDataJSON());
+    await r.fulfill({json:{recorded:true}});
+  });
+  await page.goto("/");
+  await page.getByLabel("搜索商品",{exact:true}).waitFor();
+  await page.evaluate(()=>{
+    for(let i=0;i<2;i++)window.dispatchEvent(new ErrorEvent("error",{error:new TypeError("private input")}));
+  });
+  await expect.poll(()=>reports.filter(r=>r.kind==="script").length).toBe(1);
+  expect(JSON.stringify(reports)).not.toContain("private input");
+});

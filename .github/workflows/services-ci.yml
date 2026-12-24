@@ -5,6 +5,11 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      search_promotion:
+        description: Run the independent search quality gate
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -14,6 +19,27 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  search-promotion:
+    if: github.event_name == 'workflow_dispatch' && inputs.search_promotion
+    runs-on: ubuntu-latest
+    environment: search-promotion
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          submodules: recursive
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.12'
+      - run: python -m pip install './AisleRank[dev]'
+      - run: python -m aislerank.evaluation.promotion
+        env:
+          RANK_BASE_URL: ${{ secrets.RANK_BASE_URL }}
+          RANK_CANDIDATE_URL: ${{ secrets.RANK_CANDIDATE_URL }}
+          RANK_JUDGMENTS_URL: ${{ secrets.RANK_JUDGMENTS_URL }}
+          RANK_GATEWAY_SECRET: ${{ secrets.RANK_GATEWAY_SECRET }}
+          RANK_REVIEW_SECRET: ${{ secrets.RANK_REVIEW_SECRET }}
   check:
     name: Service shell and contracts
     runs-on: ubuntu-latest
@@ -48,6 +74,7 @@ jobs:
           python -m compileall -q AisleRank/deploy
       - name: Verify shared catalog contract
         run: python scripts/check-service-contracts.py
+      - run: python scripts/pin_images.py
       - name: Test service infrastructure and search baseline
         run: |
           python -m pip install "coverage>=7,<8"
@@ -93,7 +120,7 @@ jobs:
           TEST_RANK_DSN: postgresql://postgres:test@127.0.0.1:5432/postgres
           TEST_REDIS_URL: redis://127.0.0.1:6379/1
           TEST_KAFKA: 127.0.0.1:9092
-      - run: python -m pytest -q scripts/test_attribution.py scripts/test_stack.py AislePilot/tests/test_shared_sessions.py
+      - run: python -m pytest -q scripts/test_attribution.py scripts/test_stack.py scripts/test_stage5.py scripts/test_stage6.py AislePilot/tests/test_shared_sessions.py
         env:
           TEST_PILOT_DSN: postgresql://postgres:test@127.0.0.1:5432/postgres
       - run: go test -race ./...

@@ -51,6 +51,7 @@ function changeShelf(kind:string,item:string,add:boolean){
 function sendProductEvent(event: Record<string, unknown>) {
   return api("rank", "/v1/events", {
     method: "POST",
+    keepalive: event.kind === "view",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
       ...event,
@@ -450,6 +451,39 @@ export function ServiceWorkspace({
   const exposures = useRef(
     new WeakMap<ApiProduct, { id: string; position: number }>(),
   );
+  useEffect(() => {
+    if (!detailOpen || !detail) return;
+    const { card } = detail;
+    const shown = assigned.current.get(card) ?? exposures.current.get(card);
+    if (!shown) return;
+    let start = document.hidden ? null : performance.now();
+    let elapsed = 0;
+    function pause() {
+      if (start !== null) elapsed += performance.now() - start;
+      start = null;
+    }
+    function change() {
+      if (document.hidden) pause();
+      else if (start === null) start = performance.now();
+    }
+    const flush = () => {
+      pause();
+      const dwell_ms = Math.min(1800000, Math.round(elapsed));
+      elapsed = 0;
+      if (dwell_ms > 0) void sendProductEvent({
+        kind: "view", dwell_ms, request_id: shown.id, position: shown.position,
+        user_id: visitor, product_id: card.product_id,
+        source_dataset: card.source.dataset, source_record_id: card.source.record_id,
+      }).catch(() => {});
+    };
+    document.addEventListener("visibilitychange", change);
+    window.addEventListener("pagehide", flush);
+    return () => {
+      document.removeEventListener("visibilitychange", change);
+      window.removeEventListener("pagehide", flush);
+      flush();
+    };
+  }, [detail, detailOpen, visitor]);
   const seenCards = useRef(new WeakSet<ApiProduct>());
   async function toggleFavorite(product: ApiProduct) {
     const id = product.product_id;

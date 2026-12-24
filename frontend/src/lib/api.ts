@@ -1,3 +1,5 @@
+import { reportError } from "./diagnostics";
+
 export type ApiProductImage = {
   variant: string | null;
   thumb: string | null;
@@ -129,6 +131,7 @@ export async function api<T>(
     }
     const body = await response.json().catch(() => null);
     if (!response.ok) {
+      if (response.status >= 500) reportError("api",response.status);
       const messages: Record<number, string> = {
         501: "该功能准备中。",
         422: "请检查输入后重试。",
@@ -146,6 +149,7 @@ export async function api<T>(
     if (body === null) throw new Error("加载失败，请重试。");
     return body as T;
   } catch (error) {
+    if (error instanceof TypeError || (controller.signal.aborted && !options.signal?.aborted)) reportError("api","network");
     if (error instanceof TypeError) throw new Error("连接中断，请重试。");
     if (error instanceof DOMException && error.name === "AbortError")
       throw new Error("请求超时，请重试。");

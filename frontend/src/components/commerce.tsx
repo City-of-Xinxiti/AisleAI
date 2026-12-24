@@ -226,6 +226,39 @@ export function AccountMenu({ user }: { user: Account }) {
 }
 
 const labels: Record<string, string> = {
+  ci_low: "95% 区间下限",
+  ci_high: "95% 区间上限",
+  control_orders: "留出组成交人数",
+  treated_orders: "实验组成交人数",
+  served: "实际策略",
+  variant: "分配组",
+  orders: "订单",
+  prompt_version: "提示版本",
+  mean_ms: "平均耗时（毫秒）",
+  tool: "工具",
+  status: "状态",
+  actor: "访客标识",
+  request_id: "请求编号",
+  duration: "耗时（毫秒）",
+  attempts: "尝试次数",
+  remaining: "本轮剩余",
+  ts: "时间",
+  kind: "错误类型",
+  code: "错误代码",
+  campaign: "计划 ID",
+  views: "曝光",
+  clicks: "点击",
+  points: "模拟积分",
+  pctr: "预估点击率",
+  pcvr: "预估转化率",
+  last_cents: "末次归因（美分）",
+  multi_cents: "多触点归因（美分）",
+  cpa: "每次转化积分",
+  simulated_roi: "模拟 ROI",
+  experiment: "实验",
+  controls: "留出人数",
+  treated: "实验人数",
+  incremental_cvr: "转化率增量",
   cvr: "成交转化率",
   cents_per_user: "人均成交额（美分）",
   unfilled: "空广告位",
@@ -248,7 +281,8 @@ const labels: Record<string, string> = {
   fill: "填充率",
   ad_views: "广告曝光",
   ad_clicks: "有效点击",
-  simulated_cpc_total: "模拟消耗",
+  simulated_cpc_total: "点击计费消耗",
+  simulated_total: "总模拟消耗",
   p95_ms: "P95 毫秒",
   cost: "模型 token",
 };
@@ -323,6 +357,19 @@ function Admin({ user }: { user: Account }) {
   const [users, setUsers] = useState<Account[]>([]),
     [campaigns, setCampaigns] = useState<Campaign[]>([]),
     [report, setReport] = useState<Row[]>([]),
+    [ads, setAds] = useState<{ credit: Row[]; lift: Row[] }>({
+      credit: [],
+      lift: [],
+    }),
+    [experiments, setExperiments] = useState<Row[]>([]),
+    [diagnostics, setDiagnostics] = useState<{
+      errors: Row[];
+      prompts: Row[];
+      tools: Row[];
+    }>({ errors: [], prompts: [], tools: [] }),
+    [audit, setAudit] = useState<Row[]>([]),
+    [auditQuery, setAuditQuery] = useState(""),
+    [offset, setOffset] = useState(0),
     [offline, setOffline] = useState<Row[]>([]),
     [retention, setRetention] = useState<Retention>();
   const [error, setError] = useState(""),
@@ -344,12 +391,25 @@ function Admin({ user }: { user: Account }) {
       load<Account[]>("admin/users", setUsers);
       load<Row[]>("analytics/summary?" + filters, setReport);
       load<Row[]>("analytics/offline?" + filters, setOffline);
+      const dates = new URLSearchParams(filters);
+      dates.delete("version");
+      dates.delete("category");
+      load<{ credit: Row[]; lift: Row[] }>("analytics/ads?" + dates, setAds);
+      load<Row[]>("analytics/experiments?" + dates, setExperiments);
+      load<typeof diagnostics>(
+        "analytics/diagnostics?" + dates,
+        setDiagnostics,
+      );
+      load<Row[]>(
+        "admin/tool-audits?offset=" + offset + "&" + auditQuery,
+        setAudit,
+      );
       load<Retention>("admin/retention", setRetention);
     }
     return () => {
       live = false;
     };
-  }, [admin, revision, filters]);
+  }, [admin, revision, filters, offset, auditQuery]);
   async function update(path: string, data: unknown = {}) {
     try {
       await send(path, data);
@@ -424,6 +484,66 @@ function Admin({ user }: { user: Account }) {
           <Report rows={report} />
           <h2>离线评测</h2>
           <Report rows={offline} />
+          <h2>广告归因与增量</h2>
+          <p>
+            按日期汇总所有计划。点击归因窗口为 24
+            小时，模拟收益按每积分一美分计算。
+          </p>
+          <Report rows={ads.credit} />
+          <Report rows={ads.lift} />
+          {ads.lift.some((row) => row.ci_low === null) && (
+            <p>两组都需要满 24 小时的访客样本。</p>
+          )}
+          <h2>实验分组与实际曝光</h2>
+          <Report rows={experiments} />
+          <h2>页面错误</h2>
+          <Report rows={diagnostics.errors} />
+          <h2>提示版本与调用</h2>
+          <Report rows={diagnostics.prompts} />
+          <h2>工具调用</h2>
+          <Report rows={diagnostics.tools} />
+          <details>
+            <summary>查看调用记录</summary>
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                const q = new URLSearchParams();
+                new FormData(e.currentTarget).forEach((v, k) => {
+                  if (v) q.set(k, String(v));
+                });
+                setOffset(0);
+                setAuditQuery(q.toString());
+              }}
+            >
+              <label>
+                工具
+                <input name="tool" />
+              </label>
+              <label>
+                状态
+                <input name="status" />
+              </label>
+              <label>
+                访客标识
+                <input name="actor" />
+              </label>
+              <label>
+                请求编号
+                <input name="request_id" />
+              </label>
+              <button>筛选记录</button>
+            </form>
+            <Report rows={audit} />
+            <button disabled={!offset} onClick={() => setOffset(offset - 25)}>
+              上一页
+            </button>
+            <button
+              disabled={audit.length < 25}
+              onClick={() => setOffset(offset + 25)}
+            >
+              下一页
+            </button>
+          </details>
         </section>
       )}
       <section>
@@ -431,6 +551,13 @@ function Admin({ user }: { user: Account }) {
         <details>
           <summary>新建计划</summary>
           <form onSubmit={create}>
+            <label>
+              计费方式
+              <select name="billing">
+                <option value="cpc">CPC · 按点击</option>
+                <option value="ocpm">oCPM · 按曝光优化转化</option>
+              </select>
+            </label>
             {Object.entries({
               name: "计划名称",
               product_id: "商品 ID",
@@ -440,7 +567,7 @@ function Admin({ user }: { user: Account }) {
               currency: "币种",
               low: "最低价",
               high: "最高价",
-              bid: "点击出价",
+              bid: "出价（点击或目标转化积分）",
               hourly: "每小时预算",
               daily: "每日预算",
               cap: "每人每日次数",
@@ -498,7 +625,9 @@ function Admin({ user }: { user: Account }) {
             </p>
             <details>
               <summary>定向条件</summary>
-              <p>创意 ID {c.ad_id}</p>
+              <p>
+                计划 ID {c.id}　创意 ID {c.ad_id}
+              </p>
               <p>
                 出价 {c.bid}　小时预算 {c.hourly}　日预算 {c.daily}　每日频次{" "}
                 {c.cap}

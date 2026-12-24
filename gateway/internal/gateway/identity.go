@@ -53,7 +53,7 @@ func (l *limits) allow(ip, user string) bool {
 }
 
 func (l *limits) prepare(w http.ResponseWriter, r *http.Request, key string) bool {
-	for _, k := range []string{"X-Aisle-User", "X-Aisle-Time", "X-Aisle-Signature", "X-Rank-Shadow"} {
+	for _, k := range []string{"X-Aisle-Allocation", "X-Aisle-Allocation-Sig", "X-Aisle-User", "X-Aisle-Time", "X-Aisle-Signature", "X-Rank-Shadow"} {
 		r.Header.Del(k)
 	}
 	if key == "" {

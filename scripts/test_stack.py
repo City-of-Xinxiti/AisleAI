@@ -37,11 +37,21 @@ def test_stack(tmp_path):
             for i in ("", "2", "3", "4")
         )
     )
+    experiments = json.dumps(
+        [
+            {"id": "search-6", "layer": "search", "variants": {"base": 100}},
+            {"id": "rec-6", "layer": "recommendation", "variants": {"itemcf": 100}},
+        ]
+    )
     env = dict(
         os.environ,
+        RANK_EXPERIMENTS=experiments,
+        GATEWAY_EXPERIMENTS=experiments,
         RANK_CATALOG_PATH=str(file),
         RANK_ACCOUNT_SECRET=uuid4().hex,
         RANK_AD_MODE="fixed",
+        RANK_EXPLORE="ucb",
+        RANK_REALTIME_PROFILE="true",
         RANK_POSTGRES_DSN=dsn,
         RANK_GATEWAY_SECRET=key,
         RANK_PILOT_SECRET=service,
@@ -162,10 +172,37 @@ def test_stack(tmp_path):
             assert client.post("/api/auth/v1/refresh").status_code == 403
             client.headers["X-Aisle-CSRF"] = client.cookies["aisle_csrf"]
             assert client.get("/api/admin/v1/users").status_code == 403
+            assert client.get("/api/admin/v1/tool-audits").status_code == 403
+            error = {"kind": "script", "code": "TypeError", "version": "test"}
+            for flag in (True, False):
+                assert (
+                    client.post("/api/rank/v1/client-errors", json=error)
+                    .raise_for_status()
+                    .json()["recorded"]
+                    is flag
+                )
+            assert (
+                client.post(
+                    "/api/rank/v1/client-errors", json={**error, "message": "private"}
+                ).status_code
+                == 422
+            )
             with engine.begin() as db:
                 db.execute(
                     text("update shoppers set role='admin' where id=:u"), {"u": owner}
                 )
+            diag = client.get("/api/analytics/v1/diagnostics").raise_for_status().json()
+            assert diag["errors"] and diag["prompts"]
+            assert (
+                client.get("/api/admin/v1/tool-audits?tool=test")
+                .raise_for_status()
+                .json()
+                == []
+            )
+            rec = client.get(
+                "/api/rank/v1/recommendations?user_id=test&top_k=3"
+            ).raise_for_status()
+            assert rec.json()["items"]
             ads = "/api/ads/v1/campaigns"
             ad = client.post(
                 ads,
@@ -229,6 +266,47 @@ def test_stack(tmp_path):
                     "paid": datetime.now(UTC),
                 }
                 ingest(db, [order, order], "orders")
+            dwell = {
+                **event,
+                "session_id": None,
+                "kind": "view",
+                "dwell_ms": 2510,
+                "request_id": result["request_id"],
+                "event_id": uuid4().hex,
+                "position": 3,
+            }
+            for flag in (True, False):
+                assert (
+                    client.post("/api/rank/v1/events", json=dwell)
+                    .raise_for_status()
+                    .json()["recorded"]
+                    is flag
+                )
+            assert (
+                client.post(
+                    "/api/rank/v1/events", json={**dwell, "dwell_ms": -1}
+                ).status_code
+                == 422
+            )
+            summary6 = (
+                client.get("/api/analytics/v1/experiments").raise_for_status().json()
+            )
+            assert all(
+                (r["experiment"] == "search-6") == (r["surface"] == "search")
+                for r in summary6
+            )
+            assert any(
+                r["experiment"] == "search-6"
+                and r["served"].startswith("base/")
+                and r["orders"] == 1
+                for r in summary6
+            ), summary6
+            assert any(
+                r["experiment"] == "rec-6" and r["served"].startswith("itemcf")
+                for r in summary6
+            )
+            ad_report = client.get("/api/analytics/v1/ads").raise_for_status().json()
+            assert any(int(r["last_cents"]) == 500 for r in ad_report["credit"])
             summary = client.get("/api/analytics/v1/summary").raise_for_status().json()
             assert any(row["surface"] == "agent" for row in summary)
             assert any(
@@ -452,6 +530,43 @@ def test_ad_auction_and_limits():
                 {"u": actors[0]},
             )
             assert search() is page
+        assert (
+            mix(
+                store,
+                page,
+                query,
+                user,
+                uuid4().hex,
+                "auction",
+                pricing="gsp",
+                holdout=100,
+            )
+            is page
+        )
+        for pricing in ("gsp", "vcg"):
+            offer = mix(
+                store,
+                page,
+                query,
+                user + pricing,
+                uuid4().hex,
+                "auction",
+                pricing=pricing,
+            )
+            assert offer.items[1].ad_id == actors[0]
+        with engine.connect() as db:
+            assert db.scalar(
+                text("select control from ad_trials where visitor=:u"), {"u": user}
+            )
+            prices = dict(
+                db.execute(
+                    text(
+                        "select pricing,price::float from ad_delivery where campaign=:u"
+                    ),
+                    {"u": actors[0]},
+                ).all()
+            )
+            assert prices == {"gsp": 5.001, "vcg": 5}
         assert search().items[1].ad_id == actors[0]
         assert search().items[2].ad_id == actors[1]
         assert search() is page
@@ -464,6 +579,10 @@ def test_ad_auction_and_limits():
             ) == {actors[0]: 6, actors[1]: 1}
     finally:
         with engine.begin() as db:
-            db.execute(text("delete from ad_delivery where visitor=:u"), {"u": user})
+            db.execute(text("delete from ad_trials where visitor=:u"), {"u": user})
+            db.execute(
+                text("delete from ad_delivery where campaign=any(:ids)"),
+                {"ids": actors},
+            )
             db.execute(text("delete from shoppers where id=any(:ids)"), {"ids": actors})
         engine.dispose()
